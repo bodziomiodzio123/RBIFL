@@ -1,0 +1,7 @@
+{
+  "data": "2026-12-23 21:22:08",
+  "symbol": "RBIFL3OIL1",
+  "br_html": "<p class='warn'>Brak tabeli transakcji w bieżącej sesji dla <b>RBIFL3OIL1</b>.</p>",
+  "stooq_html": "<p class='err'>Błąd Stooq: HTTP Error 404: Not Found</p>",
+  "gpw_html": "<p class='err'>Błąd GPW: Remote end closed connection without response</p>"
+}
