@@ -1,4 +1,5 @@
 import urllib.request
+import urllib.error
 import re
 import os
 import csv
@@ -6,7 +7,7 @@ import json
 import time
 from datetime import datetime
 
-# 1. Pobranie listy symboli (z przycisku na stronie lub z pliku ticker.txt)
+# 1. Pobranie listy symboli
 env_symbols = os.environ.get("INPUT_SYMBOL", "").strip().upper()
 
 if env_symbols:
@@ -15,11 +16,10 @@ if env_symbols:
         f.write(raw_list)
 elif os.path.exists("ticker.txt"):
     with open("ticker.txt", "r", encoding="utf-8") as f:
-        raw_list = f.read().strip().upper() or "RBIFL3OIL1, RBIFL6EADGY"
+        raw_list = f.read().strip().upper() or "RBIFL3OIL1"
 else:
-    raw_list = "RBIFL3OIL1, RBIFL6EADGY"
+    raw_list = "RBIFL3OIL1"
 
-# Rozbijamy po przecinku lub spacji i usuwamy duplikaty
 SYMBOLS = list(dict.fromkeys([s.strip() for s in re.split(r'[,\s;]+', raw_list) if s.strip()]))
 SYMBOLS_STR = ", ".join(SYMBOLS)
 
@@ -42,7 +42,7 @@ new_records = []
 
 for idx, sym in enumerate(SYMBOLS):
     if idx > 0:
-        time.sleep(1.5)  # Bezpieczna przerwa 1.5s między zapytaniami
+        time.sleep(1.5)
 
     br_kurs = "B/D"
     br_zmiana = "-"
@@ -63,10 +63,13 @@ for idx, sym in enumerate(SYMBOLS):
             status_cell = f"<span style='color:#155724; font-weight:bold;'>{br_kurs} zł</span>"
         else:
             status_cell = "<span style='color:#856404;'>Brak notowań</span>"
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            status_cell = "<span style='color:#856404;'>Nie znaleziono symbolu (404)</span>"
+        else:
+            status_cell = f"<span style='color:#721c24;'>Błąd serwera ({e.code})</span>"
     except Exception:
-        status_cell = "<span style='color:#721c24;'>Błąd połączenia</span>"
-
-    br_info = f"{br_zmiana} | {br_data}".strip(" |")
+        status_cell = "<span style='color:#721c24;'>Błąd sieci</span>"
 
     summary_rows_html += f"""
     <tr>
@@ -91,7 +94,6 @@ for idx, sym in enumerate(SYMBOLS):
             "gpw": "Aktywny"
         })
 
-# Budujemy zbiorczą tabelę bieżących wyników
 br_table_html = f"""
 <table>
     <thead>
@@ -124,7 +126,7 @@ current_data = {
 with open("dane.json", "w", encoding="utf-8") as f:
     json.dump(current_data, f, ensure_ascii=False, indent=2)
 
-# 4. Archiwizacja wszystkich pobranych instrumentów do historia.csv
+# 4. Archiwizacja do historia.csv + czyszczenie starych wierszy B/D
 csv_file = "historia.csv"
 exists = os.path.exists(csv_file)
 if new_records:
@@ -135,7 +137,17 @@ if new_records:
         for rec in new_records:
             w.writerow([rec["data"], rec["symbol"], rec["stooq_kurs"], rec["stooq_wolumen"], rec["biznesradar"]])
 
-# 5. Archiwizacja do historia.json
+if os.path.exists(csv_file):
+    with open(csv_file, "r", encoding="utf-8") as f:
+        lines = f.readlines()
+    clean_lines = [lines[0]] + [
+        line for line in lines[1:]
+        if ";B/D;" not in line and "Błąd połączenia" not in line
+    ]
+    with open(csv_file, "w", encoding="utf-8") as f:
+        f.writelines(clean_lines)
+
+# 5. Archiwizacja do historia.json + czyszczenie starych wierszy B/D
 json_file = "historia.json"
 hist = []
 if os.path.exists(json_file):
@@ -148,5 +160,11 @@ if os.path.exists(json_file):
 for rec in reversed(new_records):
     hist.insert(0, rec)
 
+clean_hist = [
+    row for row in hist
+    if row.get("stooq_kurs") not in ("B/D", "", None)
+    and "Błąd" not in str(row.get("biznesradar", ""))
+]
+
 with open(json_file, "w", encoding="utf-8") as f:
-    json.dump(hist[:1000], f, ensure_ascii=False, indent=2)
+    json.dump(clean_hist[:1000], f, ensure_ascii=False, indent=2)
