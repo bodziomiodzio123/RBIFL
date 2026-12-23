@@ -1,7 +1,7 @@
 {
-  "data": "2026-12-23 22:01:58",
+  "data": "2026-12-23 22:03:35",
   "symbol": "RBIFL3OIL1",
   "br_html": "<p>Podgląd ręczny na BiznesRadar: <a href='https://www.biznesradar.pl/archiwum-notowan/RBIFL3OIL1' target='_blank'>Otwórz archiwum notowań RBIFL3OIL1 &rarr;</a></p>",
-  "stooq_html": "<p class='err'>Błąd pobierania CSV ze Stooq: <urlopen error timed out></p>",
+  "stooq_html": "<p class='warn'>Chwilowy limit zapytań na Stooq dla <b>rbifl3oil1</b> (odczekaj 2–3 minuty przed kolejnym testem).</p>",
   "gpw_html": "<p>Podgląd ręczny na GPW: <a href='https://www.gpw.pl/produkty-strukturyzowane' target='_blank'>Otwórz tabelę produktów strukturyzowanych GPW &rarr;</a></p>"
 }
