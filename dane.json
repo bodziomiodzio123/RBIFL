@@ -1,7 +1,7 @@
 {
-  "data": "2026-12-23 22:19:39",
-  "symbol": "RBIFL3OIL2",
-  "br_html": "\n<table>\n    <thead>\n        <tr>\n            <th>Symbol</th>\n            <th>Ostatni kurs</th>\n            <th>Zmiana</th>\n            <th>Data ostatniego obrotu</th>\n            <th>Linki</th>\n        </tr>\n    </thead>\n    <tbody>\n        \n    <tr>\n        <td><strong>RBIFL3OIL2</strong></td>\n        <td><span style='color:#721c24;'>Błąd połączenia</span></td>\n        <td>-</td>\n        <td>-</td>\n        <td>\n            <a href=\"https://www.biznesradar.pl/notowania/RBIFL3OIL2\" target=\"_blank\">BiznesRadar</a> &bull; \n            <a href=\"https://stooq.pl/q/?s=rbifl3oil2\" target=\"_blank\">Stooq</a>\n        </td>\n    </tr>\n    \n    </tbody>\n</table>\n",
+  "data": "2026-12-23 22:20:32",
+  "symbol": "RBIFL3OIL1",
+  "br_html": "\n<table>\n    <thead>\n        <tr>\n            <th>Symbol</th>\n            <th>Ostatni kurs</th>\n            <th>Zmiana</th>\n            <th>Data ostatniego obrotu</th>\n            <th>Linki</th>\n        </tr>\n    </thead>\n    <tbody>\n        \n    <tr>\n        <td><strong>RBIFL3OIL1</strong></td>\n        <td><span style='color:#155724; font-weight:bold;'>44.80 zł</span></td>\n        <td>-</td>\n        <td>26 paź 10:30</td>\n        <td>\n            <a href=\"https://www.biznesradar.pl/notowania/RBIFL3OIL1\" target=\"_blank\">BiznesRadar</a> &bull; \n            <a href=\"https://stooq.pl/q/?s=rbifl3oil1\" target=\"_blank\">Stooq</a>\n        </td>\n    </tr>\n    \n    </tbody>\n</table>\n",
   "stooq_html": "<p>Kliknij <b>Stooq</b> przy wybranym instrumencie w tabeli powyżej, aby otworzyć wykres i dane CSV.</p>",
   "gpw_html": "<p>Katalog produktów strukturyzowanych: <a href='https://www.gpw.pl/produkty-strukturyzowane' target='_blank'>Otwórz oficjalną tabelę GPW &rarr;</a></p>"
 }
