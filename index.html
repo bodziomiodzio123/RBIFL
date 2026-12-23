@@ -21,6 +21,8 @@
         .warn { color: #856404; background: #fff3cd; padding: 10px; border-radius: 4px; }
         .err { color: #721c24; background: #f8d7da; padding: 10px; border-radius: 4px; }
         .ok { color: #155724; background: #d4edda; padding: 10px; border-radius: 4px; }
+        .legend-box { margin-top: 15px; padding: 14px 18px; background: #f8f9fa; border-left: 4px solid #0056b3; border-radius: 4px; font-size: 13px; line-height: 1.6; }
+        .legend-box ul { margin: 6px 0; padding-left: 20px; }
         #statusMsg { margin-top: 10px; font-weight: bold; }
     </style>
 </head>
@@ -30,7 +32,7 @@
     <div class="card">
         <h2>Uruchom scraper i zapisz do bazy</h2>
         <div class="row">
-            <input type="text" id="symbolInput" value="RBIFL3OIL1" placeholder="Wpisz symbole np. RBIFL3OIL1, PKO">
+            <input type="text" id="symbolInput" value="RBIFL5OIL3" placeholder="Wpisz symbole np. RBIFL5OIL3, PKO">
             <button onclick="triggerScraper()">Scrapuj i archiwizuj teraz</button>
             <button class="sec" onclick="loadData()">Odśwież wyniki</button>
         </div>
@@ -53,6 +55,16 @@
     <div class="card">
         <h2>1. BiznesRadar &amp; Sieć Neuronowa MLP</h2>
         <div id="brBox">-</div>
+        <div class="legend-box">
+            <strong>Jak czytać wyniki z kolumny „Sieć neuronowa (MLP %)”:</strong><br>
+            Pogrubiony komunikat wskazuje czynnik dominujący (najwyższe ryzyko lub najbardziej prawdopodobny kierunek):
+            <ul>
+                <li><span style="color:#721c24; font-weight:bold;">Czerwony (Sold-out: XX%)</span> – wysokie ryzyko braku płynności (brak transakcji na ostatnich sesjach, ryzyko zamrożenia obrotu).</li>
+                <li><span style="color:#155724; font-weight:bold;">Zielony (Szansa wzrostu: XX%)</span> – instrument jest płynny, a sieć neuronowa widzi przewagę historycznych układów wzrostowych.</li>
+                <li><span style="color:#856404; font-weight:bold;">Żółty (Ryzyko spadku: XX%)</span> – sieć neuronowa widzi przewagę historycznych układów spadkowych.</li>
+            </ul>
+            <span style="color:#666; font-size:12px;">* Wskazania sieci neuronowej mają charakter wyłącznie statystyczno-edukacyjny na podstawie danych historycznych i nie stanowią rekomendacji inwestycyjnej.</span>
+        </div>
     </div>
 
     <div class="card">
