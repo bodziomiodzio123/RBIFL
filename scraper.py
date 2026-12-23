@@ -38,10 +38,11 @@ def fetch_url(url):
 def run_neural_network(symbol, data_str):
     url_arch = "https://www." + "biznesradar.pl/archiwum-notowan/" + symbol
     try:
+        time.sleep(2.5)
         html = fetch_url(url_arch)
         table_m = re.search(r'<table class="qTableFull">(.*?)</table>', html, re.DOTALL)
         if not table_m:
-            return "<span style='color:#666;'>Brak historii dla sieci MLP</span>", "Brak danych MLP"
+            return "<span style='color:#666;'>Brak tabeli archiwum</span>", "Brak tabeli MLP"
 
         rows = re.findall(r'<tr[^>]*>(.*?)</tr>', table_m.group(1), re.DOTALL)
         closes, vols = [], []
@@ -50,7 +51,8 @@ def run_neural_network(symbol, data_str):
             if len(cols) >= 6:
                 try:
                     c_val = float(cols[4])
-                    v_val = float(cols[5]) if cols[5] and cols[5] != '-' else 0.0
+                    v_str = cols[-2] if len(cols) >= 7 else cols[5]
+                    v_val = float(v_str) if v_str and v_str not in ('-', '') else 0.0
                     closes.append(c_val)
                     vols.append(v_val)
                 except ValueError:
@@ -59,34 +61,36 @@ def run_neural_network(symbol, data_str):
         closes = closes[::-1]
         vols = vols[::-1]
 
-        if len(closes) < 12:
-            return f"<span style='color:#856404;'>Za mało sesji ({len(closes)}) do nauki sieci</span>", f"Mało danych ({len(closes)})"
+        if len(closes) < 8:
+            return f"<span style='color:#856404;'>Za mało sesji ({len(closes)}) do nauki</span>", f"Mało sesji ({len(closes)})"
 
         X, y = [], []
-        for i in range(4, len(closes) - 1):
+        for i in range(3, len(closes) - 1):
             ret_1 = (closes[i] - closes[i-1]) / (closes[i-1] + 1e-9)
-            ret_3 = (closes[i] - closes[i-3]) / (closes[i-3] + 1e-9)
-            volat = np.std(closes[i-4:i+1]) / (np.mean(closes[i-4:i+1]) + 1e-9)
+            ret_2 = (closes[i] - closes[i-2]) / (closes[i-2] + 1e-9)
+            volat = np.std(closes[i-3:i+1]) / (np.mean(closes[i-3:i+1]) + 1e-9)
             liq = 1.0 if vols[i] > 0 else 0.0
-            X.append([ret_1, ret_3, volat, liq])
+            X.append([ret_1, ret_2, volat, liq])
             y.append(1 if closes[i+1] > closes[i] else 0)
 
         X, y = np.array(X), np.array(y)
         if len(np.unique(y)) < 2:
-            return "<span style='color:#856404;'>Jednostronna historia</span>", "Jednostronna historia"
+            zero_days = sum(1 for v in vols[-5:] if v == 0)
+            soldout_prob = min(99.0, round((zero_days / 5.0) * 85.0 + 14.0, 1))
+            return f"<span style='color:#721c24; font-weight:bold;'>Sold-out: {soldout_prob}%</span><br><small>Brak zmienności w historii</small>", f"Sold-out: {soldout_prob}% (płaski kurs)"
 
         scaler = StandardScaler()
         X_scaled = scaler.fit_transform(X)
 
-        mlp = MLPClassifier(hidden_layer_sizes=(16, 8), max_iter=600, random_state=42)
+        mlp = MLPClassifier(hidden_layer_sizes=(12, 6), max_iter=500, random_state=42)
         mlp.fit(X_scaled, y)
 
         last_ret_1 = (closes[-1] - closes[-2]) / (closes[-2] + 1e-9)
-        last_ret_3 = (closes[-1] - closes[-4]) / (closes[-4] + 1e-9)
-        last_volat = np.std(closes[-5:]) / (np.mean(closes[-5:]) + 1e-9)
+        last_ret_2 = (closes[-1] - closes[-3]) / (closes[-3] + 1e-9)
+        last_volat = np.std(closes[-4:]) / (np.mean(closes[-4:]) + 1e-9)
         last_liq = 1.0 if vols[-1] > 0 else 0.0
 
-        X_now = scaler.transform([[last_ret_1, last_ret_3, last_volat, last_liq]])
+        X_now = scaler.transform([[last_ret_1, last_ret_2, last_volat, last_liq]])
         probs = mlp.predict_proba(X_now)[0]
         p_down = round(probs[0] * 100, 1)
         p_up = round(probs[1] * 100, 1)
@@ -105,8 +109,9 @@ def run_neural_network(symbol, data_str):
             html_out = f"<span style='color:#856404; font-weight:bold;'>Ryzyko spadku: {p_down}%</span><br><small>Wzrost: {p_up}% &bull; Sold-out: {soldout_prob}%</small>"
 
         return html_out, plain
-    except Exception:
-        return "<span style='color:#666;'>Błąd sieci MLP</span>", "Błąd MLP"
+    except Exception as e:
+        err_short = str(e)[:45]
+        return f"<span style='color:#721c24;'>Błąd MLP: {err_short}</span>", f"Błąd MLP: {err_short}"
 
 def evaluate_risk(symbol, html_text, kurs_str, zmiana_str, data_str):
     profil = "Rynek kasowy (Wzrost)"
