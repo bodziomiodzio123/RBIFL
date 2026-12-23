@@ -2,16 +2,151 @@
 <html lang="pl">
 <head>
     <meta charset="UTF-8">
-    <title>Raport notowań RBIRL</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Skaner i Baza Danych GPW</title>
     <style>
-        body { font-family: Arial, sans-serif; margin: 30px; background: #f4f6f8; color: #222; }
-        .card { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.08); }
+        body { font-family: Arial, sans-serif; margin: 25px; background: #f0f2f5; color: #222; }
+        .card { background: #fff; padding: 20px; margin-bottom: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.08); }
+        .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+        input { padding: 10px; font-size: 15px; border: 1px solid #ccc; border-radius: 5px; }
+        input#symbolInput { width: 200px; text-transform: uppercase; font-weight: bold; }
+        input#tokenInput { width: 260px; }
+        button { padding: 10px 18px; font-size: 15px; border: none; border-radius: 5px; cursor: pointer; background: #0056b3; color: white; font-weight: bold; }
+        button:hover { background: #004494; }
+        button.sec { background: #6c757d; font-weight: normal; }
+        h2 { margin-top: 0; color: #0056b3; font-size: 19px; }
+        table { border-collapse: collapse; width: 100%; margin-top: 10px; font-size: 14px; }
+        th, td { border: 1px solid #ddd; padding: 8px 10px; text-align: left; }
+        th { background-color: #f8f9fa; }
+        .warn { color: #856404; background: #fff3cd; padding: 10px; border-radius: 4px; }
+        .err { color: #721c24; background: #f8d7da; padding: 10px; border-radius: 4px; }
+        .ok { color: #155724; background: #d4edda; padding: 10px; border-radius: 4px; }
+        #statusMsg { margin-top: 10px; font-weight: bold; }
     </style>
 </head>
 <body>
+    <h1>Skaner i Baza Danych Instrumentów GPW</h1>
+
     <div class="card">
-        <h2>Raport instrumentu: RBIRL</h2>
-        <p>Oczekiwanie na pierwsze uruchomienie skryptu GitHub Actions...</p>
+        <h2>Uruchom scraper i zapisz do bazy</h2>
+        <div class="row">
+            <input type="text" id="symbolInput" value="RBIFL3OIL1" placeholder="Wpisz symbol np. RBIFL3OIL1">
+            <button onclick="triggerScraper()">Scrapuj i archiwizuj teraz</button>
+            <button class="sec" onclick="loadData()">Odśwież wyniki</button>
+        </div>
+        <div class="row">
+            <input type="password" id="tokenInput" placeholder="Wklej swój GitHub Token">
+            <button class="sec" onclick="saveToken()">Zapamiętaj Token</button>
+        </div>
+        <div id="statusMsg"></div>
+        <p style="font-size: 12px; color: #666;">
+            Ostatni skan: <strong id="lastTime">-</strong> dla symbolu: <strong id="lastSym">-</strong> | 
+            Pliki bazy: <a href="historia.csv" download>Pobierz historia.csv</a> | <a href="historia.json" target="_blank">Podgląd historia.json</a>
+        </p>
     </div>
+
+    <div class="card">
+        <h2>Archiwum bazy danych (Ostatnie 20 zapisów)</h2>
+        <div id="archiveBox">Ładowanie archiwum...</div>
+    </div>
+
+    <div class="card">
+        <h2>1. BiznesRadar</h2>
+        <div id="brBox">-</div>
+    </div>
+
+    <div class="card">
+        <h2>2. Stooq.pl</h2>
+        <div id="stooqBox">-</div>
+    </div>
+
+    <div class="card">
+        <h2>3. GPW</h2>
+        <div id="gpwBox">-</div>
+    </div>
+
+    <script>
+        const REPO_OWNER = "bodziomiodzio123";
+        const REPO_NAME = "RBIFL";
+        const WORKFLOW_FILE = "codzienny_raport.yml";
+
+        window.onload = () => {
+            const savedToken = localStorage.getItem("gh_scraper_token");
+            if (savedToken) document.getElementById("tokenInput").value = savedToken;
+            loadData();
+        };
+
+        function saveToken() {
+            const t = document.getElementById("tokenInput").value.trim();
+            if (!t) return alert("Wklej najpierw token GitHub!");
+            localStorage.setItem("gh_scraper_token", t);
+            document.getElementById("statusMsg").innerHTML = "<span style='color:green'>Token zapisany w pamięci przeglądarki.</span>";
+        }
+
+        async function loadData() {
+            try {
+                const res = await fetch("dane.json?t=" + Date.now());
+                if (!res.ok) return;
+                const d = await res.json();
+                document.getElementById("lastTime").innerText = d.data + " UTC";
+                document.getElementById("lastSym").innerText = d.symbol;
+                document.getElementById("symbolInput").value = d.symbol;
+                document.getElementById("brBox").innerHTML = d.br_html;
+                document.getElementById("stooqBox").innerHTML = d.stooq_html;
+                document.getElementById("gpwBox").innerHTML = d.gpw_html;
+            } catch (e) {}
+
+            try {
+                const resH = await fetch("historia.json?t=" + Date.now());
+                if (!resH.ok) {
+                    document.getElementById("archiveBox").innerHTML = "<p class='warn'>Brak zapisów w bazie. Uruchom pierwszy skan.</p>";
+                    return;
+                }
+                const list = await resH.json();
+                let html = "<table><thead><tr><th>Data UTC</th><th>Symbol</th><th>Stooq Kurs</th><th>Wolumen</th><th>BiznesRadar</th><th>GPW</th></tr></thead><tbody>";
+                list.slice(0, 20).forEach(r => {
+                    html += `<tr><td>${r.data}</td><td><b>${r.symbol}</b></td><td>${r.stooq_kurs}</td><td>${r.stooq_wolumen}</td><td>${r.biznesradar}</td><td>${r.gpw}</td></tr>`;
+                });
+                html += "</tbody></table>";
+                document.getElementById("archiveBox").innerHTML = html;
+            } catch (e) {}
+        }
+
+        async function triggerScraper() {
+            const symbol = document.getElementById("symbolInput").value.trim().toUpperCase();
+            const token = document.getElementById("tokenInput").value.trim();
+            const status = document.getElementById("statusMsg");
+
+            if (!symbol) return alert("Wpisz symbol instrumentu!");
+            if (!token) return alert("Wklej najpierw swój GitHub Token!");
+
+            localStorage.setItem("gh_scraper_token", token);
+            status.innerHTML = "<span style='color:#0056b3'>Wysyłanie zlecenia dla: " + symbol + "...</span>";
+
+            const host = ["api", "github", "com"].join(".");
+            const url = "https://" + host + "/repos/" + REPO_OWNER + "/" + REPO_NAME + "/actions/workflows/" + WORKFLOW_FILE + "/dispatches";
+
+            try {
+                const response = await fetch(url, {
+                    method: "POST",
+                    headers: {
+                        "Authorization": "Bearer " + token,
+                        "Accept": "application/vnd.github.v3+json",
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ ref: "main", inputs: { symbol: symbol } })
+                });
+
+                if (response.status === 204) {
+                    status.innerHTML = "<span style='color:green'>Zlecenie przyjęte! Robot pobiera dane dla " + symbol + ". Kliknij 'Odśwież wyniki' za ok. 35 sekund.</span>";
+                } else {
+                    const err = await response.json();
+                    status.innerHTML = "<span style='color:red'>Błąd GitHub API (" + response.status + "): " + (err.message || "Sprawdź uprawnienia tokena") + "</span>";
+                }
+            } catch (e) {
+                status.innerHTML = "<span style='color:red'>Błąd sieci: " + e.message + "</span>";
+            }
+        }
+    </script>
 </body>
 </html>
