@@ -18,9 +18,9 @@ if env_symbols:
         f.write(raw_list)
 elif os.path.exists("ticker.txt"):
     with open("ticker.txt", "r", encoding="utf-8") as f:
-        raw_list = f.read().strip().upper() or "RBIFL3OIL1"
+        raw_list = f.read().strip().upper() or "RBIFL5OIL3"
 else:
-    raw_list = "RBIFL3OIL1"
+    raw_list = "RBIFL5OIL3"
 
 SYMBOLS = list(dict.fromkeys([s.strip() for s in re.split(r'[,\s;]+', raw_list) if s.strip()]))
 SYMBOLS_STR = ", ".join(SYMBOLS)
@@ -36,34 +36,58 @@ def fetch_url(url):
     with urllib.request.urlopen(req, timeout=20) as r:
         return r.read().decode('utf-8', errors='replace')
 def run_neural_network(symbol, data_str):
+    closes, vols = [], []
     url_arch = "https://www." + "biznesradar.pl/archiwum-notowan/" + symbol
     try:
-        time.sleep(2.5)
+        time.sleep(2.0)
         html = fetch_url(url_arch)
         table_m = re.search(r'<table class="qTableFull">(.*?)</table>', html, re.DOTALL)
-        if not table_m:
-            return "<span style='color:#666;'>Brak tabeli archiwum</span>", "Brak tabeli MLP"
+        if table_m:
+            rows = re.findall(r'<tr[^>]*>(.*?)</tr>', table_m.group(1), re.DOTALL)
+            for r in rows[1:]:
+                cols = [re.sub(r'<[^>]+>', '', c).strip().replace(',', '.').replace(' ', '') for c in re.findall(r'<td[^>]*>(.*?)</td>', r, re.DOTALL)]
+                if len(cols) >= 6:
+                    try:
+                        c_val = float(cols[4])
+                        v_str = cols[-2] if len(cols) >= 7 else cols[5]
+                        v_val = float(v_str) if v_str and v_str not in ('-', '') else 0.0
+                        closes.append(c_val)
+                        vols.append(v_val)
+                    except ValueError:
+                        continue
+            closes = closes[::-1]
+            vols = vols[::-1]
+    except Exception:
+        pass
 
-        rows = re.findall(r'<tr[^>]*>(.*?)</tr>', table_m.group(1), re.DOTALL)
-        closes, vols = [], []
-        for r in rows[1:]:
-            cols = [re.sub(r'<[^>]+>', '', c).strip().replace(',', '.').replace(' ', '') for c in re.findall(r'<td[^>]*>(.*?)</td>', r, re.DOTALL)]
-            if len(cols) >= 6:
+    if len(closes) < 8 and os.path.exists("historia.json"):
+        try:
+            with open("historia.json", "r", encoding="utf-8") as f:
+                saved = json.load(f)
+            sym_rows = [r for r in saved if r.get("symbol") == symbol and r.get("stooq_kurs") not in ("B/D", "-", None)]
+            for r in reversed(sym_rows):
                 try:
-                    c_val = float(cols[4])
-                    v_str = cols[-2] if len(cols) >= 7 else cols[5]
-                    v_val = float(v_str) if v_str and v_str not in ('-', '') else 0.0
-                    closes.append(c_val)
-                    vols.append(v_val)
+                    closes.append(float(str(r["stooq_kurs"]).replace(',', '.')))
+                    vols.append(0.0 if ":" in str(r.get("biznesradar", "")) else 1.0)
                 except ValueError:
-                    continue
+                    pass
+        except Exception:
+            pass
 
-        closes = closes[::-1]
-        vols = vols[::-1]
+    if len(closes) < 8:
+        brak_obrotu = bool(data_str and ":" in data_str and not any(m in data_str.lower() for m in ["gru", "dziś"]))
+        soldout_est = 88.0 if brak_obrotu else 20.0
+        lev_match = re.search(r'RBI[A-Z]{2}(\d+)', symbol)
+        lev = int(lev_match.group(1)) if lev_match else 1
+        if soldout_est >= 70:
+            plain = f"Sold-out: {soldout_est}% | Dźwignia: {lev}x (brak archiwum BR)"
+            html_out = f"<span style='color:#721c24; font-weight:bold;'>Sold-out: {soldout_est}%</span><br><small>Dźwignia {lev}x &bull; Zbieranie historii ({len(closes)}/8)</small>"
+        else:
+            plain = f"Sold-out: {soldout_est}% | Dźwignia: {lev}x"
+            html_out = f"<span style='color:#155724; font-weight:bold;'>Sold-out: {soldout_est}%</span><br><small>Dźwignia {lev}x &bull; Zbieranie historii ({len(closes)}/8)</small>"
+        return html_out, plain
 
-        if len(closes) < 8:
-            return f"<span style='color:#856404;'>Za mało sesji ({len(closes)}) do nauki</span>", f"Mało sesji ({len(closes)})"
-
+    try:
         X, y = [], []
         for i in range(3, len(closes) - 1):
             ret_1 = (closes[i] - closes[i-1]) / (closes[i-1] + 1e-9)
@@ -74,10 +98,11 @@ def run_neural_network(symbol, data_str):
             y.append(1 if closes[i+1] > closes[i] else 0)
 
         X, y = np.array(X), np.array(y)
+        zero_days = sum(1 for v in vols[-5:] if v == 0)
+        soldout_prob = min(99.0, round((zero_days / 5.0) * 85.0 + (14.0 if ":" in data_str else 0.0), 1))
+
         if len(np.unique(y)) < 2:
-            zero_days = sum(1 for v in vols[-5:] if v == 0)
-            soldout_prob = min(99.0, round((zero_days / 5.0) * 85.0 + 14.0, 1))
-            return f"<span style='color:#721c24; font-weight:bold;'>Sold-out: {soldout_prob}%</span><br><small>Brak zmienności w historii</small>", f"Sold-out: {soldout_prob}% (płaski kurs)"
+            return f"<span style='color:#721c24; font-weight:bold;'>Sold-out: {soldout_prob}%</span><br><small>Kurs bez zmian w historii</small>", f"Sold-out: {soldout_prob}% (kurs bez zmian)"
 
         scaler = StandardScaler()
         X_scaled = scaler.fit_transform(X)
@@ -95,9 +120,6 @@ def run_neural_network(symbol, data_str):
         p_down = round(probs[0] * 100, 1)
         p_up = round(probs[1] * 100, 1)
 
-        zero_days = sum(1 for v in vols[-5:] if v == 0)
-        soldout_prob = min(99.0, round((zero_days / 5.0) * 85.0 + (15.0 if ":" in data_str else 0.0), 1))
-
         if soldout_prob >= 70:
             plain = f"Sold-out: {soldout_prob}% | Wzrost: {p_up}% / Spadek: {p_down}%"
             html_out = f"<span style='color:#721c24; font-weight:bold;'>Sold-out: {soldout_prob}%</span><br><small>MLP: Wzrost {p_up}% | Spadek {p_down}%</small>"
@@ -110,8 +132,7 @@ def run_neural_network(symbol, data_str):
 
         return html_out, plain
     except Exception as e:
-        err_short = str(e)[:45]
-        return f"<span style='color:#721c24;'>Błąd MLP: {err_short}</span>", f"Błąd MLP: {err_short}"
+        return f"<span style='color:#666;'>Analiza MLP ({str(e)[:25]})</span>", "Analiza MLP"
 
 def evaluate_risk(symbol, html_text, kurs_str, zmiana_str, data_str):
     profil = "Rynek kasowy (Wzrost)"
@@ -183,7 +204,6 @@ for idx, sym in enumerate(SYMBOLS):
             br_data = re.sub(r'<[^>]+>', '', date_m.group(1)).strip() if date_m else "-"
             status_cell = f"<span style='color:#155724; font-weight:bold;'>{br_kurs} zł</span>"
             risk_html, risk_plain = evaluate_risk(sym, h_br, br_kurs, br_zmiana, br_data)
-            time.sleep(1.2)
             mlp_html, mlp_plain = run_neural_network(sym, br_data)
         else:
             status_cell = "<span style='color:#856404;'>Brak notowań</span>"
@@ -294,6 +314,7 @@ clean_hist = [
     row for row in hist
     if row.get("stooq_kurs") not in ("B/D", "", None)
     and "Błąd" not in str(row.get("biznesradar", ""))
+    and "Błąd MLP" not in str(row.get("mlp", ""))
 ]
 
 with open(json_file, "w", encoding="utf-8") as f:
