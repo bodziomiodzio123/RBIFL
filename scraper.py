@@ -122,3 +122,23 @@ hist.insert(0, {
 })
 with open(json_file, "w", encoding="utf-8") as f:
     json.dump(hist[:500], f, ensure_ascii=False, indent=2)
+# Jednorazowe czyszczenie starych wierszy testowych (B/D i błędów)
+if os.path.exists("historia.json"):
+    with open("historia.json", "r", encoding="utf-8") as f:
+        clean_hist = [
+            row for row in json.load(f)
+            if row.get("stooq_kurs") not in ("B/D", "", None)
+            and "Błąd" not in str(row.get("biznesradar", ""))
+        ]
+    with open("historia.json", "w", encoding="utf-8") as f:
+        json.dump(clean_hist, f, ensure_ascii=False, indent=2)
+
+if os.path.exists("historia.csv"):
+    with open("historia.csv", "r", encoding="utf-8") as f:
+        lines = f.readlines()
+    clean_lines = [lines[0]] + [
+        line for line in lines[1:]
+        if ";B/D;" not in line and "Błąd połączenia" not in line
+    ]
+    with open("historia.csv", "w", encoding="utf-8") as f:
+        f.writelines(clean_lines)
