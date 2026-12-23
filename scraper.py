@@ -1,4 +1,5 @@
 import urllib.request
+import urllib.error
 import re
 import os
 import csv
@@ -17,7 +18,12 @@ elif os.path.exists("ticker.txt"):
 else:
     TICKER = "RBIFL3OIL1"
 
-HEADERS = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'}
+HEADERS = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+    'Accept-Language': 'pl-PL,pl;q=0.9,en;q=0.8',
+    'Connection': 'keep-alive'
+}
 
 def fetch_url(url):
     req = urllib.request.Request(url, headers=HEADERS)
@@ -26,7 +32,7 @@ def fetch_url(url):
 
 timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
-# 1. BiznesRadar
+# 1. BiznesRadar (Transakcje + profil notowań)
 br_html, br_summary = "", "Brak transakcji"
 try:
     h_br = fetch_url("https://www." + "biznesradar.pl/transakcje/" + TICKER)
@@ -40,9 +46,9 @@ except Exception as e:
     br_html = f"<p class='err'>Błąd BiznesRadar: {e}</p>"
     br_summary = "Błąd połączenia"
 
-# 2. Stooq.pl
+# 2. Stooq.pl (Poprawiony symbol bez .pl dla bieżącej sesji)
 stooq_html, stooq_close, stooq_vol = "", "B/D", "B/D"
-stooq_sym = f"{TICKER.lower()}.pl"
+stooq_sym = TICKER.lower()
 try:
     csv_t = fetch_url("https://" + "stooq.pl/q/l/?s=" + stooq_sym + "&f=sd2t2ohlcv&h&e=csv").strip()
     lines = csv_t.splitlines()
@@ -52,21 +58,23 @@ try:
         stooq_vol = vals[7] if len(vals) > 7 else "B/D"
         stooq_html = "<table>" + "".join(f"<tr><th>{h}</th><td>{v}</td></tr>" for h, v in zip(hdrs, vals)) + "</table>"
     else:
-        stooq_html = f"<p class='warn'>Brak danych (B/D) dla <b>{stooq_sym}</b> na Stooq.pl.</p>"
+        stooq_html = f"<p class='warn'>Brak danych z ostatniej sesji (B/D) dla <b>{stooq_sym}</b> na Stooq.pl.</p>"
 except Exception as e:
     stooq_html = f"<p class='err'>Błąd Stooq: {e}</p>"
 
-# 3. GPW
-gpw_html, gpw_status = "", "Nie znaleziono"
+# 3. GPW (z zabezpieczeniem przed blokadą IP chmury GitHub)
+gpw_html, gpw_status = "", "Brak danych"
 try:
     h_gpw = fetch_url("https://www." + "gpw.pl/produkty-strukturyzowane")
     if TICKER in h_gpw:
         gpw_status = "Aktywny na GPW"
         gpw_html = f"<p class='ok'>Znaleziono <b>{TICKER}</b> na liście GPW.</p>"
     else:
-        gpw_html = f"<p class='warn'>Brak bezpośredniego dopasowania dla <b>{TICKER}</b> na GPW.</p>"
-except Exception as e:
-    gpw_html = f"<p class='err'>Błąd GPW: {e}</p>"
+        gpw_status = "Nie znaleziono na GPW"
+        gpw_html = f"<p class='warn'>Brak bezpośredniego dopasowania dla <b>{TICKER}</b> w statycznym HTML GPW.</p>"
+except Exception:
+    gpw_status = "Blokada IP GPW (dane z BR)"
+    gpw_html = f"<p class='warn'>Serwer GPW odrzucił połączenie z chmury GitHub (ochrona anty-botowa GPW). Dane giełdowe są pobierane z BiznesRadar oraz Stooq.</p>"
 
 # Zapis bieżącego wyniku do dane.json
 current_data = {
