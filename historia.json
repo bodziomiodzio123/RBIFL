@@ -1,5 +1,13 @@
 [
   {
+    "data": "2026-12-23 22:24:43",
+    "symbol": "RBIFL3OIL1",
+    "stooq_kurs": "44.80",
+    "stooq_wolumen": "-",
+    "biznesradar": "26 paź 10:30",
+    "gpw": "Aktywny"
+  },
+  {
     "data": "2026-12-23 22:20:32",
     "symbol": "RBIFL3OIL1",
     "stooq_kurs": "44.80",
@@ -46,69 +54,5 @@
     "stooq_wolumen": "-",
     "biznesradar": "26 paź 10:30",
     "gpw": "Link aktywny"
-  },
-  {
-    "data": "2026-12-23 21:47:15",
-    "symbol": "RBIFL3OIL1",
-    "stooq_kurs": "B/D",
-    "stooq_wolumen": "0",
-    "biznesradar": "Błąd połączenia",
-    "gpw": "Dane z CSV Stooq"
-  },
-  {
-    "data": "2026-12-23 21:46:04",
-    "symbol": "RBIFL3OIL1",
-    "stooq_kurs": "B/D",
-    "stooq_wolumen": "0",
-    "biznesradar": "Błąd połączenia",
-    "gpw": "Dane z CSV Stooq"
-  },
-  {
-    "data": "2026-12-23 21:44:31",
-    "symbol": "RBIFL3OIL1",
-    "stooq_kurs": "44.80",
-    "stooq_wolumen": "B/D",
-    "biznesradar": "Błąd połączenia",
-    "gpw": "Nie znaleziono w HTML GPW"
-  },
-  {
-    "data": "2026-12-23 21:42:18",
-    "symbol": "RBIFL3OIL1",
-    "stooq_kurs": "44.80",
-    "stooq_wolumen": "B/D",
-    "biznesradar": "Błąd połączenia",
-    "gpw": "Nie znaleziono w HTML GPW"
-  },
-  {
-    "data": "2026-12-23 21:40:28",
-    "symbol": "RBIFL3OIL1",
-    "stooq_kurs": "44.80",
-    "stooq_wolumen": "B/D",
-    "biznesradar": "Błąd połączenia",
-    "gpw": "Nie znaleziono w HTML GPW"
-  },
-  {
-    "data": "2026-12-23 21:29:03",
-    "symbol": "RBIFL3OIL1",
-    "stooq_kurs": "B/D",
-    "stooq_wolumen": "B/D",
-    "biznesradar": "Brak transakcji",
-    "gpw": "Nie znaleziono na GPW"
-  },
-  {
-    "data": "2026-12-23 21:28:15",
-    "symbol": "RBIFL3OIL1",
-    "stooq_kurs": "B/D",
-    "stooq_wolumen": "B/D",
-    "biznesradar": "Brak transakcji",
-    "gpw": "Nie znaleziono na GPW"
-  },
-  {
-    "data": "2026-12-23 21:22:08",
-    "symbol": "RBIFL3OIL1",
-    "stooq_kurs": "B/D",
-    "stooq_wolumen": "B/D",
-    "biznesradar": "Brak transakcji",
-    "gpw": "Nie znaleziono"
   }
 ]
