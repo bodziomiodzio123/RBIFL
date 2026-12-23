@@ -1,5 +1,15 @@
 [
   {
+    "data": "2026-12-23 23:02:23",
+    "symbol": "RBIFL5OIL3",
+    "stooq_kurs": "19.78",
+    "stooq_wolumen": "-",
+    "biznesradar": "02 lis 13:12",
+    "ryzyko": "Faktor LONG (gra na WZROST) | WYSOKIE RYZYKO PŁYNNOŚCI (brak obrotu od 02 lis 13:12) | Trend boczny / Brak zmiany",
+    "mlp": "Błąd MLP: HTTP Error 404: Not Found",
+    "gpw": "Aktywny"
+  },
+  {
     "data": "2026-12-23 23:00:55",
     "symbol": "RBIFL5OIL3",
     "stooq_kurs": "19.78",
