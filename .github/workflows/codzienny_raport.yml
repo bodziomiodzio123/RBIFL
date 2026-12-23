@@ -1,10 +1,14 @@
-name: Codzienne badanie RBIRL
+name: Skaner i Archiwum GPW
 
 on:
   schedule:
-    # Uruchamia się codziennie o 17:30 UTC (18:30 czasu zimowego w Polsce - po zamknięciu sesji GPW)
     - cron: '30 17 * * 1-5'
-  workflow_dispatch: # Pozwala uruchomić skrypt ręcznie z panelu GitHub
+  workflow_dispatch:
+    inputs:
+      symbol:
+        description: 'Symbol instrumentu (np. RBIFL3OIL1)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -13,7 +17,7 @@ jobs:
   run-scraper:
     runs-on: ubuntu-latest
     steps:
-      - name: Pobranie kodu z repozytorium
+      - name: Pobranie repozytorium
         uses: actions/checkout@v4
 
       - name: Konfiguracja Pythona
@@ -21,13 +25,15 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Uruchomienie skryptu
+      - name: Uruchomienie scrapera i archiwizacja
+        env:
+          INPUT_SYMBOL: ${{ github.event.inputs.symbol }}
         run: python scraper.py
 
-      - name: Zapisanie wygenerowanego pliku index.html w repozytorium
+      - name: Zapisanie bazy danych i raportu
         run: |
           git config --local user.email "github-actions[bot]@https://github.com"
           git config --local user.name "github-actions[bot]"
-          git add index.html
-          git commit -m "Aktualizacja danych RBIRL" || exit 0
+          git add index.html historia.csv historia.json ticker.txt
+          git commit -m "Aktualizacja danych i archiwum" || exit 0
           git push
