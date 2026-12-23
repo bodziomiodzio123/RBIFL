@@ -6,6 +6,9 @@ import csv
 import json
 import time
 from datetime import datetime
+import numpy as np
+from sklearn.neural_network import MLPClassifier
+from sklearn.preprocessing import StandardScaler
 
 env_symbols = os.environ.get("INPUT_SYMBOL", "").strip().upper()
 
@@ -32,9 +35,80 @@ def fetch_url(url):
     req = urllib.request.Request(url, headers=HEADERS)
     with urllib.request.urlopen(req, timeout=20) as r:
         return r.read().decode('utf-8', errors='replace')
+def run_neural_network(symbol, data_str):
+    url_arch = "https://www." + "biznesradar.pl/archiwum-notowan/" + symbol
+    try:
+        html = fetch_url(url_arch)
+        table_m = re.search(r'<table class="qTableFull">(.*?)</table>', html, re.DOTALL)
+        if not table_m:
+            return "<span style='color:#666;'>Brak historii dla sieci MLP</span>", "Brak danych MLP"
+
+        rows = re.findall(r'<tr[^>]*>(.*?)</tr>', table_m.group(1), re.DOTALL)
+        closes, vols = [], []
+        for r in rows[1:]:
+            cols = [re.sub(r'<[^>]+>', '', c).strip().replace(',', '.').replace(' ', '') for c in re.findall(r'<td[^>]*>(.*?)</td>', r, re.DOTALL)]
+            if len(cols) >= 6:
+                try:
+                    c_val = float(cols[4])
+                    v_val = float(cols[5]) if cols[5] and cols[5] != '-' else 0.0
+                    closes.append(c_val)
+                    vols.append(v_val)
+                except ValueError:
+                    continue
+
+        closes = closes[::-1]
+        vols = vols[::-1]
+
+        if len(closes) < 12:
+            return f"<span style='color:#856404;'>Za mało sesji ({len(closes)}) do nauki sieci</span>", f"Mało danych ({len(closes)})"
+
+        X, y = [], []
+        for i in range(4, len(closes) - 1):
+            ret_1 = (closes[i] - closes[i-1]) / (closes[i-1] + 1e-9)
+            ret_3 = (closes[i] - closes[i-3]) / (closes[i-3] + 1e-9)
+            volat = np.std(closes[i-4:i+1]) / (np.mean(closes[i-4:i+1]) + 1e-9)
+            liq = 1.0 if vols[i] > 0 else 0.0
+            X.append([ret_1, ret_3, volat, liq])
+            y.append(1 if closes[i+1] > closes[i] else 0)
+
+        X, y = np.array(X), np.array(y)
+        if len(np.unique(y)) < 2:
+            return "<span style='color:#856404;'>Jednostronna historia</span>", "Jednostronna historia"
+
+        scaler = StandardScaler()
+        X_scaled = scaler.fit_transform(X)
+
+        mlp = MLPClassifier(hidden_layer_sizes=(16, 8), max_iter=600, random_state=42)
+        mlp.fit(X_scaled, y)
+
+        last_ret_1 = (closes[-1] - closes[-2]) / (closes[-2] + 1e-9)
+        last_ret_3 = (closes[-1] - closes[-4]) / (closes[-4] + 1e-9)
+        last_volat = np.std(closes[-5:]) / (np.mean(closes[-5:]) + 1e-9)
+        last_liq = 1.0 if vols[-1] > 0 else 0.0
+
+        X_now = scaler.transform([[last_ret_1, last_ret_3, last_volat, last_liq]])
+        probs = mlp.predict_proba(X_now)[0]
+        p_down = round(probs[0] * 100, 1)
+        p_up = round(probs[1] * 100, 1)
+
+        zero_days = sum(1 for v in vols[-5:] if v == 0)
+        soldout_prob = min(99.0, round((zero_days / 5.0) * 85.0 + (15.0 if ":" in data_str else 0.0), 1))
+
+        if soldout_prob >= 70:
+            plain = f"Sold-out: {soldout_prob}% | Wzrost: {p_up}% / Spadek: {p_down}%"
+            html_out = f"<span style='color:#721c24; font-weight:bold;'>Sold-out: {soldout_prob}%</span><br><small>MLP: Wzrost {p_up}% | Spadek {p_down}%</small>"
+        elif p_up >= p_down:
+            plain = f"Wzrost: {p_up}% | Spadek: {p_down}% | Sold-out: {soldout_prob}%"
+            html_out = f"<span style='color:#155724; font-weight:bold;'>Szansa wzrostu: {p_up}%</span><br><small>Spadek: {p_down}% &bull; Sold-out: {soldout_prob}%</small>"
+        else:
+            plain = f"Spadek: {p_down}% | Wzrost: {p_up}% | Sold-out: {soldout_prob}%"
+            html_out = f"<span style='color:#856404; font-weight:bold;'>Ryzyko spadku: {p_down}%</span><br><small>Wzrost: {p_up}% &bull; Sold-out: {soldout_prob}%</small>"
+
+        return html_out, plain
+    except Exception:
+        return "<span style='color:#666;'>Błąd sieci MLP</span>", "Błąd MLP"
 
 def evaluate_risk(symbol, html_text, kurs_str, zmiana_str, data_str):
-    # 1. Rozpoznanie typu instrumentu po nazwie (Long/Wzrost vs Short/Spadek + Knock-out)
     profil = "Rynek kasowy (Wzrost)"
     knockout_risk = False
     if "FL" in symbol:
@@ -48,17 +122,12 @@ def evaluate_risk(symbol, html_text, kurs_str, zmiana_str, data_str):
         profil = "Turbo SHORT (SPADEK + Knock-out)"
         knockout_risk = True
 
-    # 2. Sprawdzenie sygnałów Knock-out / Sold-out / Zawieszenia w treści strony
     low_html = html_text.lower()
     if any(w in low_html for w in ["wykluczony", "zawieszony", "knock-out", "wygaśnięcie", "umorzony"]):
         return "<span style='color:#721c24; font-weight:bold;'>KRYTYCZNE: Knock-out / Wykluczony</span>", "KRYTYCZNE: Knock-out / Wykluczony"
 
-    # 3. Ocena płynności (Sold-out / brak kupujących) po dacie ostatniej transakcji
-    brak_obrotu = False
-    if data_str and ":" in data_str and not any(m in data_str.lower() for m in ["gru", "dziś"]):
-        brak_obrotu = True
+    brak_obrotu = bool(data_str and ":" in data_str and not any(m in data_str.lower() for m in ["gru", "dziś"]))
 
-    # 4. Ocena dynamiki zmiany (wzrost vs spadek)
     trend_txt = "Trend boczny / Brak zmiany"
     try:
         clean_p = float(zmiana_str.replace("%", "").replace("+", "").replace("(", "").replace(")", "").replace(",", ".").strip())
@@ -84,9 +153,7 @@ def evaluate_risk(symbol, html_text, kurs_str, zmiana_str, data_str):
         html_badge = f"<span style='color:#155724;'>{profil}</span><br><small>{trend_txt}</small>"
 
     return html_badge, label
-
 timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-
 summary_rows_html = ""
 new_records = []
 
@@ -94,11 +161,8 @@ for idx, sym in enumerate(SYMBOLS):
     if idx > 0:
         time.sleep(1.5)
 
-    br_kurs = "B/D"
-    br_zmiana = "-"
-    br_data = "-"
-    risk_html = "-"
-    risk_plain = "-"
+    br_kurs, br_zmiana, br_data = "B/D", "-", "-"
+    risk_html, risk_plain, mlp_html, mlp_plain = "-", "-", "-", "-"
     url_br = "https://www." + "biznesradar.pl/notowania/" + sym
     url_stooq = "https://" + "stooq.pl/q/?s=" + sym.lower()
 
@@ -114,6 +178,8 @@ for idx, sym in enumerate(SYMBOLS):
             br_data = re.sub(r'<[^>]+>', '', date_m.group(1)).strip() if date_m else "-"
             status_cell = f"<span style='color:#155724; font-weight:bold;'>{br_kurs} zł</span>"
             risk_html, risk_plain = evaluate_risk(sym, h_br, br_kurs, br_zmiana, br_data)
+            time.sleep(1.2)
+            mlp_html, mlp_plain = run_neural_network(sym, br_data)
         else:
             status_cell = "<span style='color:#856404;'>Brak notowań</span>"
             risk_html = "<span style='color:#721c24;'>Brak kwotowań / Wygasły</span>"
@@ -134,6 +200,7 @@ for idx, sym in enumerate(SYMBOLS):
         <td>{br_zmiana}</td>
         <td>{br_data}</td>
         <td>{risk_html}</td>
+        <td>{mlp_html}</td>
         <td>
             <a href="{url_br}" target="_blank">BiznesRadar</a> &bull; 
             <a href="{url_stooq}" target="_blank">Stooq</a>
@@ -149,6 +216,7 @@ for idx, sym in enumerate(SYMBOLS):
             "stooq_wolumen": br_zmiana,
             "biznesradar": br_data,
             "ryzyko": risk_plain,
+            "mlp": mlp_plain,
             "gpw": "Aktywny"
         })
 
@@ -160,7 +228,8 @@ br_table_html = f"""
             <th>Ostatni kurs</th>
             <th>Zmiana</th>
             <th>Data ostatniego obrotu</th>
-            <th>Ocena ryzyka (Sold-out / Wzrost / Spadek)</th>
+            <th>Ocena ryzyka (Reguły)</th>
+            <th>Sieć neuronowa (MLP %)</th>
             <th>Linki</th>
         </tr>
     </thead>
@@ -184,16 +253,15 @@ current_data = {
 with open("dane.json", "w", encoding="utf-8") as f:
     json.dump(current_data, f, ensure_ascii=False, indent=2)
 
-# Archiwizacja do historia.csv
 csv_file = "historia.csv"
 exists = os.path.exists(csv_file)
 if new_records:
     with open(csv_file, "a", newline="", encoding="utf-8") as f:
         w = csv.writer(f, delimiter=";")
         if not exists:
-            w.writerow(["Data_UTC", "Symbol", "Kurs", "Zmiana", "Data_Obrotu", "Ocena_Ryzyka"])
+            w.writerow(["Data_UTC", "Symbol", "Kurs", "Zmiana", "Data_Obrotu", "Ocena_Ryzyka", "Siec_Neuronowa_MLP"])
         for rec in new_records:
-            w.writerow([rec["data"], rec["symbol"], rec["stooq_kurs"], rec["stooq_wolumen"], rec["biznesradar"], rec["ryzyko"]])
+            w.writerow([rec["data"], rec["symbol"], rec["stooq_kurs"], rec["stooq_wolumen"], rec["biznesradar"], rec["ryzyko"], rec["mlp"]])
 
 if os.path.exists(csv_file):
     with open(csv_file, "r", encoding="utf-8") as f:
@@ -205,7 +273,6 @@ if os.path.exists(csv_file):
     with open(csv_file, "w", encoding="utf-8") as f:
         f.writelines(clean_lines)
 
-# Archiwizacja do historia.json
 json_file = "historia.json"
 hist = []
 if os.path.exists(json_file):
