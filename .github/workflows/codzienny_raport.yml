@@ -32,8 +32,8 @@ jobs:
 
       - name: Zapisanie bazy danych i raportu
         run: |
-          git config --local user.email "github-actions[bot]@https://github.com"
-          git config --local user.name "github-actions[bot]"
-          git add index.html historia.csv historia.json ticker.txt
+          git config --local user.email "actions@github.com"
+          git config --local user.name "actions@github.com"
+          git add dane.json historia.csv historia.json ticker.txt
           git commit -m "Aktualizacja danych i archiwum" || exit 0
           git push
