@@ -9,7 +9,7 @@
         .card { background: #fff; padding: 20px; margin-bottom: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.08); }
         .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
         input { padding: 10px; font-size: 15px; border: 1px solid #ccc; border-radius: 5px; }
-        input#symbolInput { width: 200px; text-transform: uppercase; font-weight: bold; }
+        input#symbolInput { width: 340px; text-transform: uppercase; font-weight: bold; }
         input#tokenInput { width: 260px; }
         button { padding: 10px 18px; font-size: 15px; border: none; border-radius: 5px; cursor: pointer; background: #0056b3; color: white; font-weight: bold; }
         button:hover { background: #004494; }
@@ -104,7 +104,7 @@
                 }
                 const list = await resH.json();
                 let html = "<table><thead><tr><th>Data UTC</th><th>Symbol</th><th>Stooq Kurs</th><th>Wolumen</th><th>BiznesRadar</th><th>GPW</th></tr></thead><tbody>";
-                list.slice(0, 20).forEach(r => {
+                list.slice(0, 50).forEach(r => {
                     html += `<tr><td>${r.data}</td><td><b>${r.symbol}</b></td><td>${r.stooq_kurs}</td><td>${r.stooq_wolumen}</td><td>${r.biznesradar}</td><td>${r.gpw}</td></tr>`;
                 });
                 html += "</tbody></table>";
