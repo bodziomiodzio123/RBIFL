@@ -103,10 +103,11 @@
                     return;
                 }
                 const list = await resH.json();
-                let html = "<table><thead><tr><th>Data UTC</th><th>Symbol</th><th>Stooq Kurs</th><th>Wolumen</th><th>BiznesRadar</th><th>GPW</th></tr></thead><tbody>";
+                let html = "<table><thead><tr><th>Data UTC</th><th>Symbol</th><th>Kurs</th><th>Zmiana</th><th>Data obrotu</th><th>Ocena ryzyka (Sold-out / Wzrost / Spadek)</th></tr></thead><tbody>";
                 list.slice(0, 50).forEach(r => {
-                    html += `<tr><td>${r.data}</td><td><b>${r.symbol}</b></td><td>${r.stooq_kurs}</td><td>${r.stooq_wolumen}</td><td>${r.biznesradar}</td><td>${r.gpw}</td></tr>`;
+                    html += `<tr><td>${r.data}</td><td><b>${r.symbol}</b></td><td>${r.stooq_kurs}</td><td>${r.stooq_wolumen}</td><td>${r.biznesradar}</td><td>${r.ryzyko || '-'}</td></tr>`;
                 });
+
                 html += "</tbody></table>";
                 document.getElementById("archiveBox").innerHTML = html;
             } catch (e) {}
