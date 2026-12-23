@@ -25,7 +25,10 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Uruchomienie scrapera i archiwizacja
+      - name: Instalacja sieci neuronowej (scikit-learn)
+        run: pip install scikit-learn numpy
+
+      - name: Uruchomienie scrapera i sieci neuronowej
         env:
           INPUT_SYMBOL: ${{ github.event.inputs.symbol }}
         run: python scraper.py
@@ -35,5 +38,5 @@ jobs:
           git config --local user.email "actions@github.com"
           git config --local user.name "actions@github.com"
           git add dane.json historia.csv historia.json ticker.txt
-          git commit -m "Aktualizacja danych i archiwum" || exit 0
+          git commit -m "Aktualizacja danych, archiwum i MLP" || exit 0
           git push
