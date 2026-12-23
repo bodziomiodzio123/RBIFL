@@ -7,7 +7,6 @@ import json
 import time
 from datetime import datetime
 
-# 1. Pobranie listy symboli
 env_symbols = os.environ.get("INPUT_SYMBOL", "").strip().upper()
 
 if env_symbols:
@@ -34,9 +33,60 @@ def fetch_url(url):
     with urllib.request.urlopen(req, timeout=20) as r:
         return r.read().decode('utf-8', errors='replace')
 
+def evaluate_risk(symbol, html_text, kurs_str, zmiana_str, data_str):
+    # 1. Rozpoznanie typu instrumentu po nazwie (Long/Wzrost vs Short/Spadek + Knock-out)
+    profil = "Rynek kasowy (Wzrost)"
+    knockout_risk = False
+    if "FL" in symbol:
+        profil = "Faktor LONG (gra na WZROST)"
+    elif "FS" in symbol:
+        profil = "Faktor SHORT (gra na SPADEK)"
+    elif "TL" in symbol:
+        profil = "Turbo LONG (WZROST + Knock-out)"
+        knockout_risk = True
+    elif "TS" in symbol:
+        profil = "Turbo SHORT (SPADEK + Knock-out)"
+        knockout_risk = True
+
+    # 2. Sprawdzenie sygnałów Knock-out / Sold-out / Zawieszenia w treści strony
+    low_html = html_text.lower()
+    if any(w in low_html for w in ["wykluczony", "zawieszony", "knock-out", "wygaśnięcie", "umorzony"]):
+        return "<span style='color:#721c24; font-weight:bold;'>KRYTYCZNE: Knock-out / Wykluczony</span>", "KRYTYCZNE: Knock-out / Wykluczony"
+
+    # 3. Ocena płynności (Sold-out / brak kupujących) po dacie ostatniej transakcji
+    brak_obrotu = False
+    if data_str and ":" in data_str and not any(m in data_str.lower() for m in ["gru", "dziś"]):
+        brak_obrotu = True
+
+    # 4. Ocena dynamiki zmiany (wzrost vs spadek)
+    trend_txt = "Trend boczny / Brak zmiany"
+    try:
+        clean_p = float(zmiana_str.replace("%", "").replace("+", "").replace("(", "").replace(")", "").replace(",", ".").strip())
+        if clean_p >= 5.0:
+            trend_txt = f"Silny WZROST (+{clean_p}%)"
+        elif clean_p > 0:
+            trend_txt = f"Umiarkowany WZROST (+{clean_p}%)"
+        elif clean_p <= -5.0:
+            trend_txt = f"Silny SPADEK ({clean_p}%)"
+        elif clean_p < 0:
+            trend_txt = f"Umiarkowany SPADEK ({clean_p}%)"
+    except Exception:
+        pass
+
+    if brak_obrotu:
+        label = f"{profil} | WYSOKIE RYZYKO PŁYNNOŚCI (brak obrotu od {data_str}) | {trend_txt}"
+        html_badge = f"<span style='color:#856404; font-weight:bold;'>Ryzyko płynności (brak obrotu od {data_str})</span><br><small>{profil} &bull; {trend_txt}</small>"
+    elif knockout_risk:
+        label = f"{profil} | RYZYKO KNOCK-OUT | {trend_txt}"
+        html_badge = f"<span style='color:#004085; font-weight:bold;'>{profil}</span><br><small>{trend_txt}</small>"
+    else:
+        label = f"{profil} | {trend_txt}"
+        html_badge = f"<span style='color:#155724;'>{profil}</span><br><small>{trend_txt}</small>"
+
+    return html_badge, label
+
 timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
-# 2. Skanowanie wszystkich instrumentów z listy po kolei
 summary_rows_html = ""
 new_records = []
 
@@ -47,6 +97,8 @@ for idx, sym in enumerate(SYMBOLS):
     br_kurs = "B/D"
     br_zmiana = "-"
     br_data = "-"
+    risk_html = "-"
+    risk_plain = "-"
     url_br = "https://www." + "biznesradar.pl/notowania/" + sym
     url_stooq = "https://" + "stooq.pl/q/?s=" + sym.lower()
 
@@ -61,11 +113,15 @@ for idx, sym in enumerate(SYMBOLS):
             br_zmiana = re.sub(r'<[^>]+>', '', perc_m.group(1)).strip() if perc_m else "-"
             br_data = re.sub(r'<[^>]+>', '', date_m.group(1)).strip() if date_m else "-"
             status_cell = f"<span style='color:#155724; font-weight:bold;'>{br_kurs} zł</span>"
+            risk_html, risk_plain = evaluate_risk(sym, h_br, br_kurs, br_zmiana, br_data)
         else:
             status_cell = "<span style='color:#856404;'>Brak notowań</span>"
+            risk_html = "<span style='color:#721c24;'>Brak kwotowań / Wygasły</span>"
+            risk_plain = "Brak kwotowań / Wygasły"
     except urllib.error.HTTPError as e:
         if e.code == 404:
-            status_cell = "<span style='color:#856404;'>Nie znaleziono symbolu (404)</span>"
+            status_cell = "<span style='color:#856404;'>Nie znaleziono (404)</span>"
+            risk_html = "<span style='color:#721c24;'>Nie istnieje lub wycofany (404)</span>"
         else:
             status_cell = f"<span style='color:#721c24;'>Błąd serwera ({e.code})</span>"
     except Exception:
@@ -77,6 +133,7 @@ for idx, sym in enumerate(SYMBOLS):
         <td>{status_cell}</td>
         <td>{br_zmiana}</td>
         <td>{br_data}</td>
+        <td>{risk_html}</td>
         <td>
             <a href="{url_br}" target="_blank">BiznesRadar</a> &bull; 
             <a href="{url_stooq}" target="_blank">Stooq</a>
@@ -91,6 +148,7 @@ for idx, sym in enumerate(SYMBOLS):
             "stooq_kurs": br_kurs,
             "stooq_wolumen": br_zmiana,
             "biznesradar": br_data,
+            "ryzyko": risk_plain,
             "gpw": "Aktywny"
         })
 
@@ -102,6 +160,7 @@ br_table_html = f"""
             <th>Ostatni kurs</th>
             <th>Zmiana</th>
             <th>Data ostatniego obrotu</th>
+            <th>Ocena ryzyka (Sold-out / Wzrost / Spadek)</th>
             <th>Linki</th>
         </tr>
     </thead>
@@ -115,7 +174,6 @@ stooq_html = "<p>Kliknij <b>Stooq</b> przy wybranym instrumencie w tabeli powyż
 gpw_link = "https://www." + "gpw.pl/produkty-strukturyzowane"
 gpw_html = f"<p>Katalog produktów strukturyzowanych: <a href='{gpw_link}' target='_blank'>Otwórz oficjalną tabelę GPW &rarr;</a></p>"
 
-# 3. Zapis bieżącego widoku do dane.json
 current_data = {
     "data": timestamp,
     "symbol": SYMBOLS_STR,
@@ -126,16 +184,16 @@ current_data = {
 with open("dane.json", "w", encoding="utf-8") as f:
     json.dump(current_data, f, ensure_ascii=False, indent=2)
 
-# 4. Archiwizacja do historia.csv + czyszczenie starych wierszy B/D
+# Archiwizacja do historia.csv
 csv_file = "historia.csv"
 exists = os.path.exists(csv_file)
 if new_records:
     with open(csv_file, "a", newline="", encoding="utf-8") as f:
         w = csv.writer(f, delimiter=";")
         if not exists:
-            w.writerow(["Data_UTC", "Symbol", "Kurs", "Zmiana", "Data_Obrotu"])
+            w.writerow(["Data_UTC", "Symbol", "Kurs", "Zmiana", "Data_Obrotu", "Ocena_Ryzyka"])
         for rec in new_records:
-            w.writerow([rec["data"], rec["symbol"], rec["stooq_kurs"], rec["stooq_wolumen"], rec["biznesradar"]])
+            w.writerow([rec["data"], rec["symbol"], rec["stooq_kurs"], rec["stooq_wolumen"], rec["biznesradar"], rec["ryzyko"]])
 
 if os.path.exists(csv_file):
     with open(csv_file, "r", encoding="utf-8") as f:
@@ -147,7 +205,7 @@ if os.path.exists(csv_file):
     with open(csv_file, "w", encoding="utf-8") as f:
         f.writelines(clean_lines)
 
-# 5. Archiwizacja do historia.json + czyszczenie starych wierszy B/D
+# Archiwizacja do historia.json
 json_file = "historia.json"
 hist = []
 if os.path.exists(json_file):
