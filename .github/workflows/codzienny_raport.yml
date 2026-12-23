@@ -1,0 +1,33 @@
+name: Codzienne badanie RBIRL
+
+on:
+  schedule:
+    # Uruchamia się codziennie o 17:30 UTC (18:30 czasu zimowego w Polsce - po zamknięciu sesji GPW)
+    - cron: '30 17 * * 1-5'
+  workflow_dispatch: # Pozwala uruchomić skrypt ręcznie z panelu GitHub
+
+permissions:
+  contents: write
+
+jobs:
+  run-scraper:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pobranie kodu z repozytorium
+        uses: actions/checkout@v4
+
+      - name: Konfiguracja Pythona
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Uruchomienie skryptu
+        run: python scraper.py
+
+      - name: Zapisanie wygenerowanego pliku index.html w repozytorium
+        run: |
+          git config --local user.email "github-actions[bot]@https://github.com"
+          git config --local user.name "github-actions[bot]"
+          git add index.html
+          git commit -m "Aktualizacja danych RBIRL" || exit 0
+          git push
