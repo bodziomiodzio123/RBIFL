@@ -1,5 +1,13 @@
 [
   {
+    "data": "2026-12-23 21:47:15",
+    "symbol": "RBIFL3OIL1",
+    "stooq_kurs": "B/D",
+    "stooq_wolumen": "0",
+    "biznesradar": "Błąd połączenia",
+    "gpw": "Dane z CSV Stooq"
+  },
+  {
     "data": "2026-12-23 21:46:04",
     "symbol": "RBIFL3OIL1",
     "stooq_kurs": "B/D",
