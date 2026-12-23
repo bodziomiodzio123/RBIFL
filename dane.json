@@ -1,5 +1,5 @@
 {
-  "data": "2026-12-23 23:00:15",
+  "data": "2026-12-23 23:00:55",
   "symbol": "RBIFL5OIL3",
   "br_html": "\n<table>\n    <thead>\n        <tr>\n            <th>Symbol</th>\n            <th>Ostatni kurs</th>\n            <th>Zmiana</th>\n            <th>Data ostatniego obrotu</th>\n            <th>Ocena ryzyka (Reguły)</th>\n            <th>Sieć neuronowa (MLP %)</th>\n            <th>Linki</th>\n        </tr>\n    </thead>\n    <tbody>\n        \n    <tr>\n        <td><strong>RBIFL5OIL3</strong></td>\n        <td><span style='color:#155724; font-weight:bold;'>19.78 zł</span></td>\n        <td>-</td>\n        <td>02 lis 13:12</td>\n        <td><span style='color:#856404; font-weight:bold;'>Ryzyko płynności (brak obrotu od 02 lis 13:12)</span><br><small>Faktor LONG (gra na WZROST) &bull; Trend boczny / Brak zmiany</small></td>\n        <td><span style='color:#721c24;'>Błąd MLP: HTTP Error 404: Not Found</span></td>\n        <td>\n            <a href=\"https://www.biznesradar.pl/notowania/RBIFL5OIL3\" target=\"_blank\">BiznesRadar</a> &bull; \n            <a href=\"https://stooq.pl/q/?s=rbifl5oil3\" target=\"_blank\">Stooq</a>\n        </td>\n    </tr>\n    \n    </tbody>\n</table>\n",
   "stooq_html": "<p>Kliknij <b>Stooq</b> przy wybranym instrumencie w tabeli powyżej, aby otworzyć wykres i dane CSV.</p>",
