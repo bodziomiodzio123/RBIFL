@@ -3,19 +3,25 @@ import re
 import os
 import csv
 import json
+import time
 from datetime import datetime
 
-env_symbol = os.environ.get("INPUT_SYMBOL", "").strip().upper()
+# 1. Pobranie listy symboli (z przycisku na stronie lub z pliku ticker.txt)
+env_symbols = os.environ.get("INPUT_SYMBOL", "").strip().upper()
 
-if env_symbol:
-    TICKER = env_symbol
+if env_symbols:
+    raw_list = env_symbols
     with open("ticker.txt", "w", encoding="utf-8") as f:
-        f.write(TICKER)
+        f.write(raw_list)
 elif os.path.exists("ticker.txt"):
     with open("ticker.txt", "r", encoding="utf-8") as f:
-        TICKER = f.read().strip().upper() or "RBIFL3OIL1"
+        raw_list = f.read().strip().upper() or "RBIFL3OIL1, RBIFL6EADGY"
 else:
-    TICKER = "RBIFL3OIL1"
+    raw_list = "RBIFL3OIL1, RBIFL6EADGY"
+
+# Rozbijamy po przecinku lub spacji i usuwamy duplikaty
+SYMBOLS = list(dict.fromkeys([s.strip() for s in re.split(r'[,\s;]+', raw_list) if s.strip()]))
+SYMBOLS_STR = ", ".join(SYMBOLS)
 
 HEADERS = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
@@ -30,83 +36,106 @@ def fetch_url(url):
 
 timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
-# 1. BiznesRadar - Pewne źródło ostatniego kursu i daty transakcji (bez blokady JS)
-br_html = ""
-br_kurs = "B/D"
-br_info = "Brak danych"
-url_br = "https://www." + "biznesradar.pl/notowania/" + TICKER
+# 2. Skanowanie wszystkich instrumentów z listy po kolei
+summary_rows_html = ""
+new_records = []
 
-try:
-    h_br = fetch_url(url_br)
-    price_m = re.search(r'<span class="q_ch_act"[^>]*>(.*?)</span>', h_br, re.DOTALL)
-    perc_m = re.search(r'<span class="q_ch_per"[^>]*>(.*?)</span>', h_br, re.DOTALL)
-    date_m = re.search(r'<time[^>]*>(.*?)</time>', h_br, re.DOTALL)
-    
-    if price_m:
-        p_val = re.sub(r'<[^>]+>', '', price_m.group(1)).strip()
-        p_per = re.sub(r'<[^>]+>', '', perc_m.group(1)).strip() if perc_m else ""
-        p_dat = re.sub(r'<[^>]+>', '', date_m.group(1)).strip() if date_m else ""
-        br_kurs = p_val
-        br_info = f"{p_per} | {p_dat}".strip(" |")
-        br_html = f"""
-        <div class='ok'>
-            <strong>Ostatnia transakcja ({TICKER}):</strong> {p_val} zł {p_per}<br>
-            <strong>Data ostatniego obrotu:</strong> {p_dat}<br>
-            <a href='{url_br}' target='_blank'>Otwórz pełny profil na BiznesRadar &rarr;</a>
-        </div>
-        """
-    else:
-        br_html = f"<p class='warn'>Nie znaleziono kursu dla <b>{TICKER}</b>. <a href='{url_br}' target='_blank'>Sprawdź na BiznesRadar &rarr;</a></p>"
-except Exception as e:
-    br_html = f"<p class='err'>Błąd BiznesRadar: {e}</p>"
-    br_info = "Błąd połączenia"
+for idx, sym in enumerate(SYMBOLS):
+    if idx > 0:
+        time.sleep(1.5)  # Bezpieczna przerwa 1.5s między zapytaniami
 
-# 2. Stooq.pl - Próba pobrania pliku CSV (jeśli serwer nie wymaga weryfikacji JS)
-stooq_html = ""
-stooq_sym = TICKER.lower()
-stooq_page = "https://" + "stooq.pl/q/?s=" + stooq_sym
-stooq_csv_url = "https://" + "stooq.pl/q/d/l/?s=" + stooq_sym + "&i=d"
+    br_kurs = "B/D"
+    br_zmiana = "-"
+    br_data = "-"
+    url_br = "https://www." + "biznesradar.pl/notowania/" + sym
+    url_stooq = "https://" + "stooq.pl/q/?s=" + sym.lower()
 
-try:
-    csv_raw = fetch_url(stooq_csv_url).strip()
-    lines = csv_raw.splitlines()
-    if len(lines) >= 2 and "Data" in lines[0]:
-        hdrs = lines[0].split(",")
-        rows_data = [line.split(",") for line in lines[1:] if len(line.split(",")) >= 5]
-        if rows_data:
-            active = [r for r in rows_data if len(r) > 5 and r[5].strip() and float(r[5]) > 0]
-            last_act = active[-1][0] if active else rows_data[-1][0]
-            stooq_html = f"<p class='ok'>Pobrano CSV ze Stooq! Ostatni obrót: <b>{last_act}</b> (sesji z obrotem: {len(active)} z {len(rows_data)}).</p>"
-            stooq_html += "<table><thead><tr>" + "".join(f"<th>{h}</th>" for h in hdrs) + "</tr></thead><tbody>"
-            stooq_html += "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in reversed(rows_data[-10:]))
-            stooq_html += "</tbody></table>"
-    else:
-        stooq_html = f"<p class='warn'>Stooq wymaga weryfikacji JavaScript z chmury GitHub. <a href='{stooq_page}' target='_blank'>Otwórz wykres i dane CSV bezpośrednio na Stooq.pl &rarr;</a></p>"
-except Exception as e:
-    stooq_html = f"<p class='warn'>Stooq niedostępny automatycznie ({e}). <a href='{stooq_page}' target='_blank'>Otwórz Stooq.pl &rarr;</a></p>"
+    try:
+        h_br = fetch_url(url_br)
+        price_m = re.search(r'<span class="q_ch_act"[^>]*>(.*?)</span>', h_br, re.DOTALL)
+        perc_m = re.search(r'<span class="q_ch_per"[^>]*>(.*?)</span>', h_br, re.DOTALL)
+        date_m = re.search(r'<time[^>]*>(.*?)</time>', h_br, re.DOTALL)
 
-# 3. GPW
+        if price_m:
+            br_kurs = re.sub(r'<[^>]+>', '', price_m.group(1)).strip()
+            br_zmiana = re.sub(r'<[^>]+>', '', perc_m.group(1)).strip() if perc_m else "-"
+            br_data = re.sub(r'<[^>]+>', '', date_m.group(1)).strip() if date_m else "-"
+            status_cell = f"<span style='color:#155724; font-weight:bold;'>{br_kurs} zł</span>"
+        else:
+            status_cell = "<span style='color:#856404;'>Brak notowań</span>"
+    except Exception:
+        status_cell = "<span style='color:#721c24;'>Błąd połączenia</span>"
+
+    br_info = f"{br_zmiana} | {br_data}".strip(" |")
+
+    summary_rows_html += f"""
+    <tr>
+        <td><strong>{sym}</strong></td>
+        <td>{status_cell}</td>
+        <td>{br_zmiana}</td>
+        <td>{br_data}</td>
+        <td>
+            <a href="{url_br}" target="_blank">BiznesRadar</a> &bull; 
+            <a href="{url_stooq}" target="_blank">Stooq</a>
+        </td>
+    </tr>
+    """
+
+    if br_kurs != "B/D":
+        new_records.append({
+            "data": timestamp,
+            "symbol": sym,
+            "stooq_kurs": br_kurs,
+            "stooq_wolumen": br_zmiana,
+            "biznesradar": br_data,
+            "gpw": "Aktywny"
+        })
+
+# Budujemy zbiorczą tabelę bieżących wyników
+br_table_html = f"""
+<table>
+    <thead>
+        <tr>
+            <th>Symbol</th>
+            <th>Ostatni kurs</th>
+            <th>Zmiana</th>
+            <th>Data ostatniego obrotu</th>
+            <th>Linki</th>
+        </tr>
+    </thead>
+    <tbody>
+        {summary_rows_html}
+    </tbody>
+</table>
+"""
+
+stooq_html = "<p>Kliknij <b>Stooq</b> przy wybranym instrumencie w tabeli powyżej, aby otworzyć wykres i dane CSV.</p>"
 gpw_link = "https://www." + "gpw.pl/produkty-strukturyzowane"
 gpw_html = f"<p>Katalog produktów strukturyzowanych: <a href='{gpw_link}' target='_blank'>Otwórz oficjalną tabelę GPW &rarr;</a></p>"
 
-# Zapis bieżącego wyniku do dane.json
+# 3. Zapis bieżącego widoku do dane.json
 current_data = {
-    "data": timestamp, "symbol": TICKER,
-    "br_html": br_html, "stooq_html": stooq_html, "gpw_html": gpw_html
+    "data": timestamp,
+    "symbol": SYMBOLS_STR,
+    "br_html": br_table_html,
+    "stooq_html": stooq_html,
+    "gpw_html": gpw_html
 }
 with open("dane.json", "w", encoding="utf-8") as f:
     json.dump(current_data, f, ensure_ascii=False, indent=2)
 
-# Dopisanie do historia.csv
+# 4. Archiwizacja wszystkich pobranych instrumentów do historia.csv
 csv_file = "historia.csv"
 exists = os.path.exists(csv_file)
-with open(csv_file, "a", newline="", encoding="utf-8") as f:
-    w = csv.writer(f, delimiter=";")
-    if not exists:
-        w.writerow(["Data_UTC", "Symbol", "Kurs", "Szczegoly", "Zrodlo"])
-    w.writerow([timestamp, TICKER, br_kurs, br_info, "BiznesRadar"])
+if new_records:
+    with open(csv_file, "a", newline="", encoding="utf-8") as f:
+        w = csv.writer(f, delimiter=";")
+        if not exists:
+            w.writerow(["Data_UTC", "Symbol", "Kurs", "Zmiana", "Data_Obrotu"])
+        for rec in new_records:
+            w.writerow([rec["data"], rec["symbol"], rec["stooq_kurs"], rec["stooq_wolumen"], rec["biznesradar"]])
 
-# Dopisanie do historia.json
+# 5. Archiwizacja do historia.json
 json_file = "historia.json"
 hist = []
 if os.path.exists(json_file):
@@ -116,29 +145,8 @@ if os.path.exists(json_file):
     except Exception:
         hist = []
 
-hist.insert(0, {
-    "data": timestamp, "symbol": TICKER, "stooq_kurs": br_kurs,
-    "stooq_wolumen": "-", "biznesradar": br_info, "gpw": "Link aktywny"
-})
-with open(json_file, "w", encoding="utf-8") as f:
-    json.dump(hist[:500], f, ensure_ascii=False, indent=2)
-# Jednorazowe czyszczenie starych wierszy testowych (B/D i błędów)
-if os.path.exists("historia.json"):
-    with open("historia.json", "r", encoding="utf-8") as f:
-        clean_hist = [
-            row for row in json.load(f)
-            if row.get("stooq_kurs") not in ("B/D", "", None)
-            and "Błąd" not in str(row.get("biznesradar", ""))
-        ]
-    with open("historia.json", "w", encoding="utf-8") as f:
-        json.dump(clean_hist, f, ensure_ascii=False, indent=2)
+for rec in reversed(new_records):
+    hist.insert(0, rec)
 
-if os.path.exists("historia.csv"):
-    with open("historia.csv", "r", encoding="utf-8") as f:
-        lines = f.readlines()
-    clean_lines = [lines[0]] + [
-        line for line in lines[1:]
-        if ";B/D;" not in line and "Błąd połączenia" not in line
-    ]
-    with open("historia.csv", "w", encoding="utf-8") as f:
-        f.writelines(clean_lines)
+with open(json_file, "w", encoding="utf-8") as f:
+    json.dump(hist[:1000], f, ensure_ascii=False, indent=2)
