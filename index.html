@@ -1,164 +1,264 @@
 <!DOCTYPE html>
 <html lang="pl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Skaner i Baza Danych GPW</title>
-    <style>
-        body { font-family: Arial, sans-serif; margin: 25px; background: #f0f2f5; color: #222; }
-        .card { background: #fff; padding: 20px; margin-bottom: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.08); }
-        .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
-        input { padding: 10px; font-size: 15px; border: 1px solid #ccc; border-radius: 5px; }
-        input#symbolInput { width: 340px; text-transform: uppercase; font-weight: bold; }
-        input#tokenInput { width: 260px; }
-        button { padding: 10px 18px; font-size: 15px; border: none; border-radius: 5px; cursor: pointer; background: #0056b3; color: white; font-weight: bold; }
-        button:hover { background: #004494; }
-        button.sec { background: #6c757d; font-weight: normal; }
-        h2 { margin-top: 0; color: #0056b3; font-size: 19px; }
-        table { border-collapse: collapse; width: 100%; margin-top: 10px; font-size: 14px; }
-        th, td { border: 1px solid #ddd; padding: 8px 10px; text-align: left; }
-        th { background-color: #f8f9fa; }
-        .warn { color: #856404; background: #fff3cd; padding: 10px; border-radius: 4px; }
-        .err { color: #721c24; background: #f8d7da; padding: 10px; border-radius: 4px; }
-        .ok { color: #155724; background: #d4edda; padding: 10px; border-radius: 4px; }
-        .legend-box { margin-top: 15px; padding: 14px 18px; background: #f8f9fa; border-left: 4px solid #0056b3; border-radius: 4px; font-size: 13px; line-height: 1.6; }
-        .legend-box ul { margin: 6px 0; padding-left: 20px; }
-        #statusMsg { margin-top: 10px; font-weight: bold; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skaner i Baza Danych GPW</title>
+<style>
+  body { font-family: Arial, sans-serif; margin: 25px; background: #f0f2f5; color: #222; }
+  .card { background: #fff; padding: 20px; margin-bottom: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.08); }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  input { padding: 10px; font-size: 15px; border: 1px solid #ccc; border-radius: 5px; }
+  input#symbolInput { width: 340px; text-transform: uppercase; font-weight: bold; }
+  input#tokenInput { width: 260px; }
+  button { padding: 10px 18px; font-size: 15px; border: none; border-radius: 5px; cursor: pointer; background: #0056b3; color: white; font-weight: bold; }
+  button:hover { background: #004494; }
+  button.sec { background: #6c757d; font-weight: normal; }
+  h2 { margin-top: 0; color: #0056b3; font-size: 19px; }
+  table { border-collapse: collapse; width: 100%; margin-top: 10px; font-size: 14px; }
+  th, td { border: 1px solid #ddd; padding: 8px 10px; text-align: left; }
+  th { background-color: #f8f9fa; }
+  .warn { color: #856404; background: #fff3cd; padding: 10px; border-radius: 4px; }
+  .err { color: #721c24; background: #f8d7da; padding: 10px; border-radius: 4px; }
+  .ok { color: #155724; background: #d4edda; padding: 10px; border-radius: 4px; }
+  .legend-box { margin-top: 15px; padding: 14px 18px; background: #f8f9fa; border-left: 4px solid #0056b3; border-radius: 4px; font-size: 13px; line-height: 1.6; }
+  .legend-box ul { margin: 6px 0; padding-left: 20px; }
+  #statusMsg { margin-top: 10px; font-weight: bold; }
+
+  /* Style dla wizualizacji danych AI */
+  .ai-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .ai-stat { background: #f8f9fa; border: 1px solid #e2e6ea; border-radius: 6px; padding: 12px; text-align: center; }
+  .ai-stat-val { font-size: 22px; font-weight: bold; color: #0056b3; margin-bottom: 4px; }
+  .ai-stat-lbl { font-size: 12px; color: #555; }
+  .bar-container { width: 100%; height: 24px; background: #e9ecef; border-radius: 12px; overflow: hidden; display: flex; margin: 10px 0; }
+  .bar-seg { height: 100%; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 11px; font-weight: bold; transition: width 0.4s ease; }
+  .seg-stooq { background: #0056b3; }
+  .seg-br { background: #28a745; }
+  .seg-gpw { background: #fd7e14; }
+  .source-legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; margin-top: 6px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+  .feature-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .tag { background: #e7f1ff; color: #004085; border: 1px solid #b8daff; padding: 4px 10px; border-radius: 14px; font-size: 12px; }
+  .tag.missing { background: #f8d7da; color: #721c24; border-color: #f5c6cb; text-decoration: line-through; }
+</style>
 </head>
 <body>
-    <h1>Skaner i Baza Danych Instrumentów GPW</h1>
+  <h1>Skaner i Baza Danych Instrumentów GPW</h1>
 
-    <div class="card">
-        <h2>Uruchom scraper i zapisz do bazy</h2>
-        <div class="row">
-            <input type="text" id="symbolInput" value="RBIFL5OIL3" placeholder="Wpisz symbole np. RBIFL5OIL3, PKO">
-            <button onclick="triggerScraper()">Scrapuj i archiwizuj teraz</button>
-            <button class="sec" onclick="loadData()">Odśwież wyniki</button>
-        </div>
-        <div class="row">
-            <input type="password" id="tokenInput" placeholder="Wklej swój GitHub Token">
-            <button class="sec" onclick="saveToken()">Zapamiętaj Token</button>
-        </div>
-        <div id="statusMsg"></div>
-        <p style="font-size: 12px; color: #666;">
-            Ostatni skan: <strong id="lastTime">-</strong> dla symbolu: <strong id="lastSym">-</strong> | 
-            Pliki bazy: <a href="historia.csv" download>Pobierz historia.csv</a> | <a href="historia.json" target="_blank">Podgląd historia.json</a>
-        </p>
+  <div class="card">
+    <h2>Uruchom scraper i zapisz do bazy</h2>
+    <div class="row">
+      <input type="text" id="symbolInput" value="RBIFL5OIL3" placeholder="Wpisz symbole np. RBIFL5OIL3, PKO">
+      <button onclick="triggerScraper()">Scrapuj i archiwizuj teraz</button>
+      <button class="sec" onclick="loadData()">Odśwież wyniki</button>
+    </div>
+    <div class="row">
+      <input type="password" id="tokenInput" placeholder="Wklej swój GitHub Token">
+      <button class="sec" onclick="saveToken()">Zapamiętaj Token</button>
+    </div>
+    <div id="statusMsg"></div>
+    <p style="font-size: 12px; color: #666;">
+      Ostatni skan: <strong id="lastTime">-</strong> dla symbolu: <strong id="lastSym">-</strong> |
+      Pliki bazy: <a href="historia.csv" download>Pobierz historia.csv</a> |
+      <a href="historia.json" target="_blank">Podgląd historia.json</a>
+    </p>
+  </div>
+
+  <!-- NOWA SEKCJA: WIZUALIZACJA DANYCH WEJŚCIOWYCH AI -->
+  <div class="card">
+    <h2>Wizualizacja danych wejściowych Sieci Neuronowej (MLP)</h2>
+    <p style="font-size: 13px; color: #555; margin-top: -4px;">
+      Zestawienie źródeł oraz liczby rekordów wykorzystanych przez model do wyliczenia predykcji dla wybranego instrumentu.
+    </p>
+
+    <div class="ai-grid">
+      <div class="ai-stat">
+        <div class="ai-stat-val" id="aiSessions">-</div>
+        <div class="ai-stat-lbl">Przeanalizowane sesje (historia)</div>
+      </div>
+      <div class="ai-stat">
+        <div class="ai-stat-val" id="aiFeatures">-</div>
+        <div class="ai-stat-lbl">Cechy wejściowe (parametry)</div>
+      </div>
+      <div class="ai-stat">
+        <div class="ai-stat-val" id="aiCompleteness">-</div>
+        <div class="ai-stat-lbl">Kompletność danych</div>
+      </div>
+      <div class="ai-stat">
+        <div class="ai-stat-val" id="aiArchiveCount">-</div>
+        <div class="ai-stat-lbl">Zapisy w bazie (historia.json)</div>
+      </div>
     </div>
 
-    <div class="card">
-        <h2>Archiwum bazy danych (Ostatnie 50 zapisów)</h2>
-        <div id="archiveBox">Ładowanie archiwum...</div>
+    <div style="font-size: 13px; font-weight: bold; margin-bottom: 4px;">Udział źródeł w wektorze cech AI:</div>
+    <div class="bar-container">
+      <div class="bar-seg seg-stooq" id="barStooq" style="width: 50%;">Stooq (50%)</div>
+      <div class="bar-seg seg-br" id="barBr" style="width: 30%;">BiznesRadar (30%)</div>
+      <div class="bar-seg seg-gpw" id="barGpw" style="width: 20%;">GPW (20%)</div>
+    </div>
+    <div class="source-legend">
+      <span><span class="dot" style="background:#0056b3;"></span><strong>Stooq.pl:</strong> <span id="descStooq">Kurs, OHLC, wolumen historyczny</span></span>
+      <span><span class="dot" style="background:#28a745;"></span><strong>BiznesRadar:</strong> <span id="descBr">Zmiana 52t, transakcje, obrót</span></span>
+      <span><span class="dot" style="background:#fd7e14;"></span><strong>GPW:</strong> <span id="descGpw">Arkusz Bid/Ask, płynność (LOP)</span></span>
     </div>
 
-    <div class="card">
-        <h2>1. BiznesRadar &amp; Sieć Neuronowa MLP</h2>
-        <div id="brBox">-</div>
-        <div class="legend-box">
-            <strong>Jak czytać wyniki z kolumny „Sieć neuronowa (MLP %)”:</strong><br>
-            Pogrubiony komunikat wskazuje czynnik dominujący (najwyższe ryzyko lub najbardziej prawdopodobny kierunek):
-            <ul>
-                <li><span style="color:#721c24; font-weight:bold;">Czerwony (Sold-out: XX%)</span> – wysokie ryzyko braku płynności (brak transakcji na ostatnich sesjach, ryzyko zamrożenia obrotu).</li>
-                <li><span style="color:#155724; font-weight:bold;">Zielony (Szansa wzrostu: XX%)</span> – instrument jest płynny, a sieć neuronowa widzi przewagę historycznych układów wzrostowych.</li>
-                <li><span style="color:#856404; font-weight:bold;">Żółty (Ryzyko spadku: XX%)</span> – sieć neuronowa widzi przewagę historycznych układów spadkowych.</li>
-            </ul>
-            <span style="color:#666; font-size:12px;">* Wskazania sieci neuronowej mają charakter wyłącznie statystyczno-edukacyjny na podstawie danych historycznych i nie stanowią rekomendacji inwestycyjnej.</span>
-        </div>
+    <div style="font-size: 13px; font-weight: bold; margin-top: 16px;">Parametry (cechy) przekazane do sieci MLP:</div>
+    <div class="feature-tags" id="featureTags">
+      <span class="tag">Kurs zamknięcia</span>
+      <span class="tag">Zmiana dzienna %</span>
+      <span class="tag">Zmiana 52t %</span>
+      <span class="tag">Wolumen</span>
+      <span class="tag">Liczba transakcji</span>
+      <span class="tag">Spread Bid/Ask</span>
+      <span class="tag">Wskaźnik płynności</span>
     </div>
+  </div>
 
-    <div class="card">
-        <h2>2. Stooq.pl</h2>
-        <div id="stooqBox">-</div>
+  <div class="card">
+    <h2>Archiwum bazy danych (Ostatnie 50 zapisów)</h2>
+    <div id="archiveBox">Ładowanie archiwum...</div>
+  </div>
+
+  <div class="card">
+    <h2>1. BiznesRadar &amp; Sieć Neuronowa MLP</h2>
+    <div id="brBox">-</div>
+    <div class="legend-box">
+      <strong>Jak czytać wyniki z kolumny „Sieć neuronowa (MLP %)”:</strong><br>
+      Pogrubiony komunikat wskazuje czynnik dominujący (najwyższe ryzyko lub najbardziej prawdopodobny kierunek):
+      <ul>
+        <li><span style="color:#721c24; font-weight:bold;">Czerwony (Sold-out: XX%)</span> – wysokie ryzyko braku płynności (brak transakcji na ostatnich sesjach, ryzyko zamrożenia obrotu).</li>
+        <li><span style="color:#155724; font-weight:bold;">Zielony (Szansa wzrostu: XX%)</span> – instrument jest płynny, a sieć neuronowa widzi przewagę historycznych układów wzrostowych.</li>
+        <li><span style="color:#856404; font-weight:bold;">Żółty (Ryzyko spadku: XX%)</span> – sieć neuronowa widzi przewagę historycznych układów spadkowych.</li>
+      </ul>
+      <span style="color:#666; font-size:12px;">* Wskazania sieci neuronowej mają charakter wyłącznie statystyczno-edukacyjny na podstawie danych historycznych i nie stanowią rekomendacji inwestycyjnej.</span>
     </div>
+  </div>
 
-    <div class="card">
-        <h2>3. GPW</h2>
-        <div id="gpwBox">-</div>
-    </div>
+  <div class="card">
+    <h2>2. Stooq.pl</h2>
+    <div id="stooqBox">-</div>
+  </div>
 
-    <script>
-        const REPO_OWNER = "bodziomiodzio123";
-        const REPO_NAME = "RBIFL";
-        const WORKFLOW_FILE = "codzienny_raport.yml";
+  <div class="card">
+    <h2>3. GPW</h2>
+    <div id="gpwBox">-</div>
+  </div>
 
-        window.onload = () => {
-            const savedToken = localStorage.getItem("gh_scraper_token");
-            if (savedToken) document.getElementById("tokenInput").value = savedToken;
-            loadData();
-        };
+<script>
+const REPO_OWNER = "bodziomiodzio123";
+const REPO_NAME = "RBIFL";
+const WORKFLOW_FILE = "codzienny_raport.yml";
 
-        function saveToken() {
-            const t = document.getElementById("tokenInput").value.trim();
-            if (!t) return alert("Wklej najpierw token GitHub!");
-            localStorage.setItem("gh_scraper_token", t);
-            document.getElementById("statusMsg").innerHTML = "<span style='color:green'>Token zapisany w pamięci przeglądarki.</span>";
-        }
+window.onload = () => {
+  const savedToken = localStorage.getItem("gh_scraper_token");
+  if (savedToken) document.getElementById("tokenInput").value = savedToken;
+  loadData();
+};
 
-        async function loadData() {
-            try {
-                const res = await fetch("dane.json?t=" + Date.now());
-                if (!res.ok) return;
-                const d = await res.json();
-                document.getElementById("lastTime").innerText = d.data + " UTC";
-                document.getElementById("lastSym").innerText = d.symbol;
-                document.getElementById("symbolInput").value = d.symbol;
-                document.getElementById("brBox").innerHTML = d.br_html;
-                document.getElementById("stooqBox").innerHTML = d.stooq_html;
-                document.getElementById("gpwBox").innerHTML = d.gpw_html;
-            } catch (e) {}
+function saveToken() {
+  const t = document.getElementById("tokenInput").value.trim();
+  if (!t) return alert("Wklej najpierw token GitHub!");
+  localStorage.setItem("gh_scraper_token", t);
+  document.getElementById("statusMsg").innerHTML = "<span style='color:green'>Token zapisany w pamięci przeglądarki.</span>";
+}
 
-            try {
-                const resH = await fetch("historia.json?t=" + Date.now());
-                if (!resH.ok) {
-                    document.getElementById("archiveBox").innerHTML = "<p class='warn'>Brak zapisów w bazie. Uruchom pierwszy skan.</p>";
-                    return;
-                }
-                const list = await resH.json();
-                let html = "<table><thead><tr><th>Data UTC</th><th>Symbol</th><th>Kurs</th><th>Zmiana</th><th>Data obrotu</th><th>Ocena ryzyka (Reguły)</th><th>Sieć neuronowa (MLP %)</th></tr></thead><tbody>";
-                list.slice(0, 50).forEach(r => {
-                    html += `<tr><td>${r.data}</td><td><b>${r.symbol}</b></td><td>${r.stooq_kurs}</td><td>${r.stooq_wolumen}</td><td>${r.biznesradar}</td><td>${r.ryzyko || '-'}</td><td>${r.mlp || '-'}</td></tr>`;
-                });
-                html += "</tbody></table>";
-                document.getElementById("archiveBox").innerHTML = html;
-            } catch (e) {}
-        }
+function updateAiVisuals(d, historyCount) {
+  // Odczyt opcjonalnych metadanych z dane.json lub wyliczenie na podstawie dostępnych bloków HTML
+  const hasStooq = d.stooq_html && d.stooq_html.length > 20 && !d.stooq_html.includes("Brak");
+  const hasBr = d.br_html && d.br_html.length > 20 && !d.br_html.includes("Brak");
+  const hasGpw = d.gpw_html && d.gpw_html.length > 20 && !d.gpw_html.includes("Brak");
 
-        async function triggerScraper() {
-            const symbol = document.getElementById("symbolInput").value.trim().toUpperCase();
-            const token = document.getElementById("tokenInput").value.trim();
-            const status = document.getElementById("statusMsg");
+  const activeSources = (hasStooq ? 1 : 0) + (hasBr ? 1 : 0) + (hasGpw ? 1 : 0);
+  const completeness = d.ai_kompletnosc || Math.round((activeSources / 3) * 100) + "%";
 
-            if (!symbol) return alert("Wpisz symbol instrumentu!");
-            if (!token) return alert("Wklej najpierw swój GitHub Token!");
+  document.getElementById("aiSessions").innerText = d.ai_sesje || (historyCount > 0 ? historyCount : "Brak (tylko bieżąca)");
+  document.getElementById("aiFeatures").innerText = d.ai_liczba_cech || "7 cech";
+  document.getElementById("aiCompleteness").innerText = completeness;
+  document.getElementById("aiArchiveCount").innerText = historyCount;
 
-            localStorage.setItem("gh_scraper_token", token);
-            status.innerHTML = "<span style='color:#0056b3'>Wysyłanie zlecenia dla: " + symbol + "...</span>";
+  // Dynamiczne dostosowanie paska źródeł, jeśli któreś źródło nie zwróciło danych
+  let wStooq = hasStooq ? 50 : 0;
+  let wBr = hasBr ? 30 : 0;
+  let wGpw = hasGpw ? 20 : 0;
+  const totalW = wStooq + wBr + wGpw;
 
-            const host = ["api", "github", "com"].join(".");
-            const url = "https://" + host + "/repos/" + REPO_OWNER + "/" + REPO_NAME + "/actions/workflows/" + WORKFLOW_FILE + "/dispatches";
+  if (totalW > 0) {
+    const pStooq = Math.round((wStooq / totalW) * 100);
+    const pBr = Math.round((wBr / totalW) * 100);
+    const pGpw = 100 - pStooq - pBr;
 
-            try {
-                const response = await fetch(url, {
-                    method: "POST",
-                    headers: {
-                        "Authorization": "Bearer " + token,
-                        "Accept": "application/vnd.github.v3+json",
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({ ref: "main", inputs: { symbol: symbol } })
-                });
-
-                if (response.status === 204) {
-                    status.innerHTML = "<span style='color:green'>Zlecenie przyjęte! Robot pobiera dane i uruchamia sieć neuronową dla " + symbol + ". Kliknij 'Odśwież wyniki' za ok. 45 sekund.</span>";
-                } else {
-                    const err = await response.json();
-                    status.innerHTML = "<span style='color:red'>Błąd GitHub API (" + response.status + "): " + (err.message || "Sprawdź uprawnienia tokena") + "</span>";
-                }
-            } catch (e) {
-                status.innerHTML = "<span style='color:red'>Błąd sieci: " + e.message + "</span>";
-            }
-        }
-    </script>
-</body>
-</html>
+document.getElementById("barStooq").style.width = pStooq + "%";
+document.getElementById("barStooq").innerText = pStooq > 10 ? Stooq (${pStooq}%) : "";
+document.getElementById("barBr").style.width = pBr + "%";
+document.getElementById("barBr").innerText = pBr > 10 ? BiznesRadar (${pBr}%) : "";
+document.getElementById("barGpw").style.width = pGpw + "%";
+document.getElementById("barGpw").innerText = pGpw > 10 ? GPW (${pGpw}%) : "";
+}
+// Jeśli skrypt w Pythonie zapisze listę użytych cech w tablicy d.ai_cechy, wyświetlamy je dokładnie
+if (Array.isArray(d.ai_cechy) && d.ai_cechy.length > 0) {
+const tagsContainer = document.getElementById("featureTags");
+tagsContainer.innerHTML = d.ai_cechy.map(c => <span class="tag">${c}</span>).join("");
+}
+}
+async function loadData() {
+let currentData = {};
+let historyCount = 0;
+try {
+const res = await fetch("dane.json?t=" + Date.now());
+if (res.ok) {
+currentData = await res.json();
+document.getElementById("lastTime").innerText = currentData.data + " UTC";
+document.getElementById("lastSym").innerText = currentData.symbol;
+document.getElementById("symbolInput").value = currentData.symbol;
+document.getElementById("brBox").innerHTML = currentData.br_html;
+document.getElementById("stooqBox").innerHTML = currentData.stooq_html;
+document.getElementById("gpwBox").innerHTML = currentData.gpw_html;
+}
+} catch (e) {}
+try {
+const resH = await fetch("historia.json?t=" + Date.now());
+if (!resH.ok) {
+document.getElementById("archiveBox").innerHTML = "Brak zapisów w bazie. Uruchom pierwszy skan.";
+} else {
+const list = await resH.json();
+historyCount = list.length;
+let html = "Data UTCSymbolKursZmianaData obrotuOcena ryzyka (Reguły)Sieć neuronowa (MLP %)";
+list.slice(0, 50).forEach(r => {
+html += <tr><td>${r.data}</td><td><b>${r.symbol}</b></td><td>${r.stooq_kurs}</td><td>${r.stooq_wolumen}</td><td>${r.biznesradar}</td><td>${r.ryzyko || '-'}</td><td>${r.mlp || '-'}</td></tr>;
+});
+html += "";
+document.getElementById("archiveBox").innerHTML = html;
+}
+} catch (e) {}
+updateAiVisuals(currentData, historyCount);
+}
+async function triggerScraper() {
+const symbol = document.getElementById("symbolInput").value.trim().toUpperCase();
+const token = document.getElementById("tokenInput").value.trim();
+const status = document.getElementById("statusMsg");
+if (!symbol) return alert("Wpisz symbol instrumentu!");
+if (!token) return alert("Wklej najpierw swój GitHub Token!");
+localStorage.setItem("gh_scraper_token", token);
+status.innerHTML = "Wysyłanie zlecenia dla: " + symbol + "...";
+const host = ["api", "github", "com"].join(".");
+const url = "https://" + host + "/repos/" + REPO_OWNER + "/" + REPO_NAME + "/actions/workflows/" + WORKFLOW_FILE + "/dispatches";
+try {
+const response = await fetch(url, {
+method: "POST",
+headers: {
+"Authorization": "Bearer " + token,
+"Accept": "application/vnd.github.v3+json",
+"Content-Type": "application/json"
+},
+body: JSON.stringify({ ref: "main", inputs: { symbol: symbol } })
+});
+if (response.status === 204) {
+status.innerHTML = "Zlecenie przyjęte! Robot pobiera dane i uruchamia sieć neuronową dla " + symbol + ". Kliknij 'Odśwież wyniki' za ok. 45 sekund.";
+} else {
+const err = await response.json();
+status.innerHTML = "Błąd GitHub API (" + response.status + "): " + (err.message || "Sprawdź uprawnienia tokena") + "";
+}
+} catch (e) {
+status.innerHTML = "Błąd sieci: " + e.message + "";
+}
+}
