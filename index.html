@@ -24,6 +24,15 @@
   .legend-box { margin-top: 15px; padding: 14px 18px; background: #f8f9fa; border-left: 4px solid #0056b3; border-radius: 4px; font-size: 13px; line-height: 1.6; }
   .legend-box ul { margin: 6px 0; padding-left: 20px; }
   #statusMsg { margin-top: 10px; font-weight: bold; }
+  .info-box { background: #f8f9fa; border: 1px solid #d1d9e0; border-left: 4px solid #17a2b8; border-radius: 6px; padding: 14px 18px; margin-bottom: 20px; font-size: 13.5px; }
+  .info-box h3 { margin: 0 0 10px 0; font-size: 15px; color: #117a8b; }
+  .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+  .info-item { background: #fff; padding: 8px 12px; border-radius: 4px; border: 1px solid #e9ecef; }
+  .info-item span.lbl { display: block; font-size: 11px; color: #666; text-transform: uppercase; margin-bottom: 3px; }
+  .info-item strong { color: #222; }
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: bold; margin-right: 4px; }
+  .badge-on { background: #d4edda; color: #155724; }
+  .badge-off { background: #f8d7da; color: #721c24; }
 </style>
 </head>
 <body>
@@ -46,6 +55,36 @@
       Pliki bazy: <a href="historia.csv" download>Pobierz historia.csv</a> |
       <a href="historia.json" target="_blank">Podgląd historia.json</a>
     </p>
+  </div>
+
+  <div class="info-box">
+    <h3>Metadane i źródła analizy AI</h3>
+    <div class="info-grid">
+      <div class="info-item">
+        <span class="lbl">Użyty model AI</span>
+        <strong id="metaModel">Sieć neuronowa MLP (Multi-Layer Perceptron)</strong>
+      </div>
+      <div class="info-item">
+        <span class="lbl">Aktywne źródła danych</span>
+        <div id="metaSources">Oczekiwanie na dane...</div>
+      </div>
+      <div class="info-item">
+        <span class="lbl">Pobrane parametry</span>
+        <strong id="metaParams">Kurs, Zmiana %, Wolumen, Obrót, Arkusz Bid/Ask, Transakcje</strong>
+      </div>
+      <div class="info-item">
+        <span class="lbl">Zakres analizowanego okresu</span>
+        <strong id="metaPeriod">-</strong>
+      </div>
+      <div class="info-item">
+        <span class="lbl">Liczba próbek w bazie</span>
+        <strong id="metaSamples">-</strong>
+      </div>
+      <div class="info-item">
+        <span class="lbl">Status kompletności danych</span>
+        <strong id="metaQuality">-</strong>
+      </div>
+    </div>
   </div>
 
   <div class="card">
@@ -77,13 +116,12 @@
     <h2>3. GPW</h2>
     <div id="gpwBox">-</div>
   </div>
-
 <script>
 const REPO_OWNER = "bodziomiodzio123";
 const REPO_NAME = "RBIFL";
 const WORKFLOW_FILE = "codzienny_raport.yml";
 
-window.onload = () => {
+window.onload = function() {
   const savedToken = localStorage.getItem("gh_scraper_token");
   if (savedToken) document.getElementById("tokenInput").value = savedToken;
   loadData();
@@ -96,33 +134,72 @@ function saveToken() {
   document.getElementById("statusMsg").innerHTML = "<span style='color:green'>Token zapisany w pamięci przeglądarki.</span>";
 }
 
+function updateInfoBox(d, list) {
+  const hasBr = d.br_html && d.br_html.length > 15 && !d.br_html.toLowerCase().includes("brak");
+  const hasStooq = d.stooq_html && d.stooq_html.length > 15 && !d.stooq_html.toLowerCase().includes("brak");
+  const hasGpw = d.gpw_html && d.gpw_html.length > 15 && !d.gpw_html.toLowerCase().includes("brak");
+
+  let sourcesHtml = "";
+  sourcesHtml += '<span class="badge ' + (hasBr ? 'badge-on' : 'badge-off') + '">BiznesRadar</span>';
+  sourcesHtml += '<span class="badge ' + (hasStooq ? 'badge-on' : 'badge-off') + '">Stooq.pl</span>';
+  sourcesHtml += '<span class="badge ' + (hasGpw ? 'badge-on' : 'badge-off') + '">GPW.pl</span>';
+  document.getElementById("metaSources").innerHTML = sourcesHtml;
+
+  const activeCount = (hasBr ? 1 : 0) + (hasStooq ? 1 : 0) + (hasGpw ? 1 : 0);
+  const qualityPct = Math.round((activeCount / 3) * 100);
+  document.getElementById("metaQuality").innerText = qualityPct + "% (" + activeCount + "/3 źródła aktywne)";
+
+  if (d.ai_model) document.getElementById("metaModel").innerText = d.ai_model;
+  if (d.ai_params) document.getElementById("metaParams").innerText = d.ai_params;
+
+  if (Array.isArray(list) && list.length > 0) {
+    const symList = d.symbol ? list.filter(function(item) { return item.symbol === d.symbol; }) : list;
+    const targetList = symList.length > 0 ? symList : list;
+
+    const newestDate = targetList[0].data ? targetList[0].data.split(" ")[0] : "-";
+    const oldestDate = targetList[targetList.length - 1].data ? targetList[targetList.length - 1].data.split(" ")[0] : "-";
+
+    document.getElementById("metaPeriod").innerText = d.ai_period || ("Od " + oldestDate + " do " + newestDate + " (+ dane bieżące)");
+    document.getElementById("metaSamples").innerText = targetList.length + " sesji dla " + (d.symbol || "wybranego") + " (łącznie " + list.length + " w bazie)";
+  } else {
+    document.getElementById("metaPeriod").innerText = d.ai_period || "Tylko bieżąca sesja (brak historii)";
+    document.getElementById("metaSamples").innerText = "1 bieżący odczyt";
+  }
+}
+
 async function loadData() {
+  let d = {};
+  let list = [];
+
   try {
     const res = await fetch("dane.json?t=" + Date.now());
-    if (!res.ok) return;
-    const d = await res.json();
-    document.getElementById("lastTime").innerText = d.data + " UTC";
-    document.getElementById("lastSym").innerText = d.symbol;
-    document.getElementById("symbolInput").value = d.symbol;
-    document.getElementById("brBox").innerHTML = d.br_html;
-    document.getElementById("stooqBox").innerHTML = d.stooq_html;
-    document.getElementById("gpwBox").innerHTML = d.gpw_html;
+    if (res.ok) {
+      d = await res.json();
+      document.getElementById("lastTime").innerText = d.data + " UTC";
+      document.getElementById("lastSym").innerText = d.symbol;
+      document.getElementById("symbolInput").value = d.symbol;
+      document.getElementById("brBox").innerHTML = d.br_html;
+      document.getElementById("stooqBox").innerHTML = d.stooq_html;
+      document.getElementById("gpwBox").innerHTML = d.gpw_html;
+    }
   } catch (e) {}
 
   try {
     const resH = await fetch("historia.json?t=" + Date.now());
     if (!resH.ok) {
       document.getElementById("archiveBox").innerHTML = "<p class='warn'>Brak zapisów w bazie. Uruchom pierwszy skan.</p>";
-      return;
+    } else {
+      list = await resH.json();
+      let html = "<table><thead><tr><th>Data UTC</th><th>Symbol</th><th>Kurs</th><th>Zmiana</th><th>Data obrotu</th><th>Ocena ryzyka (Reguły)</th><th>Sieć neuronowa (MLP %)</th></tr></thead><tbody>";
+      list.slice(0, 50).forEach(function(r) {
+        html += "<tr><td>" + r.data + "</td><td><b>" + r.symbol + "</b></td><td>" + r.stooq_kurs + "</td><td>" + r.stooq_wolumen + "</td><td>" + r.biznesradar + "</td><td>" + (r.ryzyko || "-") + "</td><td>" + (r.mlp || "-") + "</td></tr>";
+      });
+      html += "</tbody></table>";
+      document.getElementById("archiveBox").innerHTML = html;
     }
-    const list = await resH.json();
-    let html = "<table><thead><tr><th>Data UTC</th><th>Symbol</th><th>Kurs</th><th>Zmiana</th><th>Data obrotu</th><th>Ocena ryzyka (Reguły)</th><th>Sieć neuronowa (MLP %)</th></tr></thead><tbody>";
-    list.slice(0, 50).forEach(r => {
-      html += `<tr><td>${r.data}</td><td><b>${r.symbol}</b></td><td>${r.stooq_kurs}</td><td>${r.stooq_wolumen}</td><td>${r.biznesradar}</td><td>${r.ryzyko || '-'}</td><td>${r.mlp || '-'}</td></tr>`;
-    });
-    html += "</tbody></table>";
-    document.getElementById("archiveBox").innerHTML = html;
   } catch (e) {}
+
+  updateInfoBox(d, list);
 }
 
 async function triggerScraper() {
